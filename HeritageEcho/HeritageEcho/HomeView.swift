@@ -2,12 +2,10 @@ import SwiftUI
 import AVFoundation
 
 struct HeritageEchoHomeView: View {
-    // Mock Data
     @State private var userPoints: Int = 350
     @State private var nextRewardPoints: Int = 500
     @State private var userName: String = "Carson Wu"
     
-    // TTS Speech Synthesizer
     private let synthesizer = AVSpeechSynthesizer()
     
     var body: some View {
@@ -15,7 +13,6 @@ struct HeritageEchoHomeView: View {
             ScrollView {
                 VStack(spacing: 24) {
                     
-                    // MARK: - 1. User Profile & Points (Gamification & Identity)
                     HStack(alignment: .center) {
                         VStack(alignment: .leading, spacing: 4) {
                             Text("Welcome back,")
@@ -28,7 +25,6 @@ struct HeritageEchoHomeView: View {
                         
                         Spacer()
                         
-                        // QR Scan & Points Shortcut
                         NavigationLink(destination: Text("QR Scanner & Rewards")) {
                             HStack(spacing: 6) {
                                 Image(systemName: "qrcode.viewfinder")
@@ -44,7 +40,6 @@ struct HeritageEchoHomeView: View {
                     }
                     .padding(.horizontal)
                     
-                    // Gamified Progress Bar (Encouraging youth exploration)
                     VStack(alignment: .leading, spacing: 6) {
                         HStack {
                             Text("Progress to next Cultural Badge")
@@ -63,7 +58,6 @@ struct HeritageEchoHomeView: View {
                     // MARK: - 2. Core Feature: AR History Restoration (RealityKit)
                     NavigationLink(destination: Text("RealityKit AR Camera View")) {
                         ZStack(alignment: .bottomLeading) {
-                            // Background gradient placeholder for historical imagery overlay
                             RoundedRectangle(cornerRadius: 20)
                                 .fill(LinearGradient(gradient: Gradient(colors: [Color.brown.opacity(0.6), Color.black.opacity(0.8)]), startPoint: .top, endPoint: .bottom))
                                 .frame(height: 200)
@@ -87,7 +81,6 @@ struct HeritageEchoHomeView: View {
                     }
                     .padding(.horizontal)
                     
-                    // MARK: - 3. Secondary Feature Grid (GIS, AI, Mini-Games)
                     LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 16) {
                         
                         // Feature A: Open3DHK GIS Map Overlay
@@ -99,8 +92,7 @@ struct HeritageEchoHomeView: View {
                                 color: .blue
                             )
                         }
-                        
-                        // Feature B: AI History Tutor (RAG + Ollama/LM Studio)
+
                         NavigationLink(destination: Text("AI Tutor Chat View")) {
                             HomeMenuCard(
                                 icon: "brain.head.profile",
@@ -110,7 +102,6 @@ struct HeritageEchoHomeView: View {
                             )
                         }
                         
-                        // Feature C: Quiz Mini-Game (Marcus's Component)
                         NavigationLink(destination: Text("History Quiz Game View")) {
                             HomeMenuCard(
                                 icon: "gamecontroller.fill",
@@ -120,7 +111,6 @@ struct HeritageEchoHomeView: View {
                             )
                         }
                         
-                        // Feature D: Cross-Border Cultural Understanding
                         NavigationLink(destination: Text("Cross-Border Culture View")) {
                             HomeMenuCard(
                                 icon: "house.and.flag.fill",
@@ -132,7 +122,6 @@ struct HeritageEchoHomeView: View {
                     }
                     .padding(.horizontal)
                     
-                    // MARK: - 4. Ethics & Accessibility (SwiftUI TTS)
                     Button(action: speakWelcomeMessage) {
                         HStack {
                             Image(systemName: "waveform.circle.fill")
@@ -142,7 +131,7 @@ struct HeritageEchoHomeView: View {
                             Spacer()
                         }
                         .padding()
-                        .background(Color(uiColor: .systemGray6)) // Fixed line
+                        .background(Color(uiColor: .systemGray6))
                         .foregroundColor(.primary)
                         .cornerRadius(12)
                     }
@@ -161,7 +150,7 @@ struct HeritageEchoHomeView: View {
     private func speakWelcomeMessage() {
         let text = "Welcome to Heritage Echo. This app features AR history restoration, chronological map overlays, an AI history tutor, and cultural quiz mini-games. Tap any section to start exploring Hong Kong's heritage."
         let utterance = AVSpeechUtterance(string: text)
-        utterance.voice = AVSpeechSynthesisVoice(language: "en-HK") // Using English with Hong Kong localization
+        utterance.voice = AVSpeechSynthesisVoice(language: "en-HK")
         utterance.rate = 0.5
         
         if synthesizer.isSpeaking {
@@ -172,7 +161,6 @@ struct HeritageEchoHomeView: View {
     }
 }
 
-// MARK: - Subview: Home Menu Card
 struct HomeMenuCard: View {
     var icon: String
     var title: String
@@ -205,17 +193,16 @@ struct HomeMenuCard: View {
         .padding()
         .frame(maxWidth: .infinity, alignment: .leading)
         .frame(height: 165)
-        .background(Color(uiColor: .systemBackground)) // Fixed line
+        .background(Color(uiColor: .systemBackground))
         .cornerRadius(16)
         .shadow(color: Color.black.opacity(0.05), radius: 8, x: 0, y: 4)
         .overlay(
             RoundedRectangle(cornerRadius: 16)
-                .stroke(Color(uiColor: .systemGray5), lineWidth: 1) // Fixed line
+                .stroke(Color(uiColor: .systemGray5), lineWidth: 1)
         )
     }
 }
 
-// MARK: - Preview
 #Preview {
     HeritageEchoHomeView()
 }
