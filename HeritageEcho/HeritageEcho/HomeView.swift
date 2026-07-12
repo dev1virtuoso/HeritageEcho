@@ -100,7 +100,7 @@ struct HeritageEchoHomeView: View {
                             )
                         }
                         
-                        NavigationLink(destination: Text("History Quiz Game View")) {
+                        NavigationLink(destination: QuizView(userPoints: $userPoints)) {
                             HomeMenuCard(
                                 icon: "gamecontroller.fill",
                                 title: "Culture Challenge",

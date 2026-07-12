@@ -1,41 +1,46 @@
 import SwiftUI
 import Combine
 
-struct QuizQuestion: Identifiable {
-    let id = UUID()
+struct QuizQuestion: Identifiable, Decodable {
+    var id = UUID()
     let question: String
     let options: [String]
     let correctIndex: Int
     let explanation: String
+    
+    enum CodingKeys: String, CodingKey {
+        case question
+        case options
+        case correctIndex
+        case explanation
+    }
+    
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.question = try container.decode(String.self, forKey: .question)
+        self.options = try container.decode([String].self, forKey: .options)
+        self.correctIndex = try container.decode(Int.self, forKey: .correctIndex)
+        self.explanation = try container.decode(String.self, forKey: .explanation)
+        self.id = UUID()
+    }
 }
 
-struct QuizData {
-    static let allQuestions: [QuizQuestion] = [
-        QuizQuestion(
-            question: "Which of the following is a classic feature of traditional Lingnan architecture?",
-            options: ["Gothic arches", "Wok Yee (Wok-ear) roofs", "Glass curtains", "Roman pillars"],
-            correctIndex: 1,
-            explanation: "Wok Yee roofs are built high to block wind and prevent fires from spreading between tightly packed village houses."
-        ),
-        QuizQuestion(
-            question: "What is the oldest surviving colonial building in Hong Kong?",
-            options: ["Flagstaff House", "Blue House", "Tai Kwun", "Lui Seng Chun"],
-            correctIndex: 0,
-            explanation: "Built in 1846, Flagstaff House was the residence of the Commander of the British Forces. It now houses the Museum of Tea Ware."
-        ),
-        QuizQuestion(
-            question: "Before the MTR, which of these was a primary way to cross Victoria Harbour?",
-            options: ["Helicopter", "Star Ferry", "Zip line", "Underwater tunnel walking"],
-            correctIndex: 1,
-            explanation: "The Star Ferry has been transporting passengers across Victoria Harbour since 1888 and remains a cultural icon today."
-        ),
-        QuizQuestion(
-            question: "What was the original purpose of 'Tai Kwun' in Central?",
-            options: ["A royal palace", "A hospital", "Central Police Station compound", "A university"],
-            correctIndex: 2,
-            explanation: "Tai Kwun served as the Central Police Station, Victoria Prison, and the Central Magistracy before being revitalized into a cultural hub."
-        )
-    ]
+struct QuizDataLoader {
+    static func loadLocalJSON() -> [QuizQuestion] {
+        guard let url = Bundle.main.url(forResource: "QuizData", withExtension: "json") else {
+            print("Error: Could not find QuizData.json in the main bundle.")
+            return []
+        }
+        
+        do {
+            let data = try Data(contentsOf: url)
+            let decoder = JSONDecoder()
+            return try decoder.decode([QuizQuestion].self, from: data)
+        } catch {
+            print("Error: Failed to parse QuizData.json - \(error)")
+            return []
+        }
+    }
 }
 
 @MainActor
@@ -47,13 +52,18 @@ class QuizViewModel: ObservableObject {
     @Published var selectedOptionIndex: Int? = nil
     @Published var isAnswerSubmitted: Bool = false
     @Published var isGameOver: Bool = false
+    @Published var isLoadingFailed: Bool = false
     
-    var currentQuestion: QuizQuestion {
-        questions[currentIndex]
+    var isScoreSettled: Bool = false
+    
+    var currentQuestion: QuizQuestion? {
+        guard !questions.isEmpty && currentIndex < questions.count else { return nil }
+        return questions[currentIndex]
     }
     
     var progress: Double {
-        Double(currentIndex) / Double(questions.count)
+        guard !questions.isEmpty else { return 0.0 }
+        return Double(currentIndex) / Double(questions.count)
     }
     
     init() {
@@ -61,15 +71,23 @@ class QuizViewModel: ObservableObject {
     }
     
     func startGame() {
-        questions = QuizData.allQuestions.shuffled()
-        currentIndex = 0
-        score = 0
-        isGameOver = false
-        resetTurn()
+        let loadedQuestions = QuizDataLoader.loadLocalJSON()
+        
+        if loadedQuestions.isEmpty {
+            self.isLoadingFailed = true
+        } else {
+            self.isLoadingFailed = false
+            self.questions = loadedQuestions.shuffled()
+            self.currentIndex = 0
+            self.score = 0
+            self.isGameOver = false
+            self.isScoreSettled = false
+            self.resetTurn()
+        }
     }
     
     func selectOption(_ index: Int) {
-        guard !isAnswerSubmitted else { return }
+        guard let currentQuestion = currentQuestion, !isAnswerSubmitted else { return }
         selectedOptionIndex = index
         isAnswerSubmitted = true
         
@@ -96,16 +114,36 @@ class QuizViewModel: ObservableObject {
 struct QuizView: View {
     @StateObject private var viewModel = QuizViewModel()
     
+    @Binding var userPoints: Int
+    
     var body: some View {
         ZStack {
             Color(uiColor: .systemGroupedBackground)
                 .ignoresSafeArea()
             
-            if viewModel.isGameOver {
+            if viewModel.isLoadingFailed {
+                VStack(spacing: 12) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .font(.largeTitle)
+                        .foregroundColor(.yellow)
+                    Text("Failed to load questions.")
+                        .font(.headline)
+                    Text("Verify QuizData.json path and schema configuration.")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                }
+            } else if viewModel.isGameOver {
                 GameOverView(score: viewModel.score, totalMax: viewModel.questions.count * 100) {
                     viewModel.startGame()
                 }
-            } else {
+
+                .onAppear {
+                    if !viewModel.isScoreSettled {
+                        userPoints += viewModel.score
+                        viewModel.isScoreSettled = true
+                    }
+                }
+            } else if let currentQuestion = viewModel.currentQuestion {
                 VStack(spacing: 24) {
                     HStack {
                         Text("Question \(viewModel.currentIndex + 1) of \(viewModel.questions.count)")
@@ -124,19 +162,18 @@ struct QuizView: View {
                         .padding(.horizontal)
                     
                     VStack(alignment: .leading, spacing: 20) {
-                        Text(viewModel.currentQuestion.question)
+                        Text(currentQuestion.question)
                             .font(.title2)
                             .bold()
                             .multilineTextAlignment(.leading)
                             .fixedSize(horizontal: false, vertical: true)
                         
-                        // Options
                         VStack(spacing: 12) {
-                            ForEach(0..<viewModel.currentQuestion.options.count, id: \.self) { index in
+                            ForEach(0..<currentQuestion.options.count, id: \.self) { index in
                                 OptionButton(
-                                    text: viewModel.currentQuestion.options[index],
+                                    text: currentQuestion.options[index],
                                     isSelected: viewModel.selectedOptionIndex == index,
-                                    isCorrect: index == viewModel.currentQuestion.correctIndex,
+                                    isCorrect: index == currentQuestion.correctIndex,
                                     isSubmitted: viewModel.isAnswerSubmitted
                                 ) {
                                     withAnimation(.spring()) {
@@ -155,11 +192,11 @@ struct QuizView: View {
                     if viewModel.isAnswerSubmitted {
                         VStack(spacing: 16) {
                             HStack(alignment: .top) {
-                                Image(systemName: viewModel.selectedOptionIndex == viewModel.currentQuestion.correctIndex ? "checkmark.circle.fill" : "xmark.circle.fill")
-                                    .foregroundColor(viewModel.selectedOptionIndex == viewModel.currentQuestion.correctIndex ? .green : .red)
+                                Image(systemName: viewModel.selectedOptionIndex == currentQuestion.correctIndex ? "checkmark.circle.fill" : "xmark.circle.fill")
+                                    .foregroundColor(viewModel.selectedOptionIndex == currentQuestion.correctIndex ? .green : .red)
                                     .font(.title2)
                                 
-                                Text(viewModel.currentQuestion.explanation)
+                                Text(currentQuestion.explanation)
                                     .font(.subheadline)
                                     .foregroundColor(.secondary)
                                     .fixedSize(horizontal: false, vertical: true)
@@ -188,6 +225,8 @@ struct QuizView: View {
                     Spacer()
                 }
                 .padding(.top)
+            } else {
+                ProgressView("Preparing quiz...")
             }
         }
         .navigationTitle("Culture Challenge")
@@ -296,6 +335,6 @@ struct GameOverView: View {
 
 #Preview {
     NavigationView {
-        QuizView()
+        QuizView(userPoints: .constant(350))
     }
 }
