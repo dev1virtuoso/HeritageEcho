@@ -1,10 +1,3 @@
-//
-//  HeritageEchoApp.swift
-//  HeritageEcho
-//
-//  Created by Carson Wu on 7/12/26.
-//
-
 import SwiftUI
 
 @main

@@ -25,24 +25,6 @@ struct QuizQuestion: Identifiable, Decodable {
     }
 }
 
-struct QuizDataLoader {
-    static func loadLocalJSON() -> [QuizQuestion] {
-        guard let url = Bundle.main.url(forResource: "QuizData", withExtension: "json") else {
-            print("Error: Could not find QuizData.json in the main bundle.")
-            return []
-        }
-        
-        do {
-            let data = try Data(contentsOf: url)
-            let decoder = JSONDecoder()
-            return try decoder.decode([QuizQuestion].self, from: data)
-        } catch {
-            print("Error: Failed to parse QuizData.json - \(error)")
-            return []
-        }
-    }
-}
-
 @MainActor
 class QuizViewModel: ObservableObject {
     @Published var questions: [QuizQuestion] = []
@@ -52,9 +34,11 @@ class QuizViewModel: ObservableObject {
     @Published var selectedOptionIndex: Int? = nil
     @Published var isAnswerSubmitted: Bool = false
     @Published var isGameOver: Bool = false
+    @Published var isLoading: Bool = true
     @Published var isLoadingFailed: Bool = false
     
     var isScoreSettled: Bool = false
+    private let ollamaHostIP = "127.0.0.1"
     
     var currentQuestion: QuizQuestion? {
         guard !questions.isEmpty && currentIndex < questions.count else { return nil }
@@ -66,23 +50,59 @@ class QuizViewModel: ObservableObject {
         return Double(currentIndex) / Double(questions.count)
     }
     
-    init() {
-        startGame()
-    }
-    
-    func startGame() {
-        let loadedQuestions = QuizDataLoader.loadLocalJSON()
+    func startDynamicGame(topic: String) async {
+        self.isLoading = true
+        self.isLoadingFailed = false
         
-        if loadedQuestions.isEmpty {
+        let prompt = "Generate 2 trivia multiple-choice questions about '\(topic)'. Output ONLY a valid JSON array format. Do not include markdown tags like ```json. The keys must be: 'question' (string), 'options' (array of 4 strings), 'correctIndex' (integer 0-3), and 'explanation' (string)."
+        
+        let requestBody = OllamaChatRequest(
+            model: "llama3",
+            messages: [OllamaMessage(role: "user", content: prompt)],
+            stream: false
+        )
+        
+        guard let url = URL(string: "http://\(ollamaHostIP):11434/api/chat") else {
             self.isLoadingFailed = true
-        } else {
-            self.isLoadingFailed = false
-            self.questions = loadedQuestions.shuffled()
+            self.isLoading = false
+            return
+        }
+        
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        
+        do {
+            request.httpBody = try JSONEncoder().encode(requestBody)
+            let (data, response) = try await URLSession.shared.data(for: request)
+            
+            guard let httpResponse = response as? HTTPURLResponse, httpResponse.statusCode == 200 else {
+                throw URLError(.badServerResponse)
+            }
+            
+            let decodedResponse = try JSONDecoder().decode(OllamaChatResponse.self, from: data)
+            
+            var jsonString = decodedResponse.message.content.trimmingCharacters(in: .whitespacesAndNewlines)
+            if jsonString.hasPrefix("```json") {
+                jsonString = jsonString.replacingOccurrences(of: "```json", with: "")
+                jsonString = jsonString.replacingOccurrences(of: "```", with: "")
+            }
+            
+            guard let jsonData = jsonString.data(using: .utf8) else { throw URLError(.cannotDecodeContentData) }
+            let generatedQuestions = try JSONDecoder().decode([QuizQuestion].self, from: jsonData)
+            
+            self.questions = generatedQuestions
             self.currentIndex = 0
             self.score = 0
             self.isGameOver = false
             self.isScoreSettled = false
+            self.isLoading = false
             self.resetTurn()
+            
+        } catch {
+            print("Failed to generate AI Quiz: \(error)")
+            self.isLoadingFailed = true
+            self.isLoading = false
         }
     }
     
@@ -90,10 +110,7 @@ class QuizViewModel: ObservableObject {
         guard let currentQuestion = currentQuestion, !isAnswerSubmitted else { return }
         selectedOptionIndex = index
         isAnswerSubmitted = true
-        
-        if index == currentQuestion.correctIndex {
-            score += 100
-        }
+        if index == currentQuestion.correctIndex { score += 100 }
     }
     
     func nextQuestion() {
@@ -113,30 +130,37 @@ class QuizViewModel: ObservableObject {
 
 struct QuizView: View {
     @StateObject private var viewModel = QuizViewModel()
-    
     @Binding var userPoints: Int
+    var dynamicTopic: String?
+    
+    init(userPoints: Binding<Int>, dynamicTopic: String? = nil) {
+        self._userPoints = userPoints
+        self.dynamicTopic = dynamicTopic
+    }
     
     var body: some View {
         ZStack {
-            Color(uiColor: .systemGroupedBackground)
-                .ignoresSafeArea()
+            Color(uiColor: .systemGroupedBackground).ignoresSafeArea()
             
-            if viewModel.isLoadingFailed {
+            if viewModel.isLoading {
+                VStack {
+                    ProgressView()
+                    Text("AI is generating your custom quiz...")
+                        .font(.headline)
+                        .padding(.top)
+                }
+            } else if viewModel.isLoadingFailed {
                 VStack(spacing: 12) {
                     Image(systemName: "exclamationmark.triangle.fill")
                         .font(.largeTitle)
                         .foregroundColor(.yellow)
-                    Text("Failed to load questions.")
+                    Text("Failed to generate AI Questions.")
                         .font(.headline)
-                    Text("Verify QuizData.json path and schema configuration.")
-                        .font(.caption)
-                        .foregroundColor(.secondary)
                 }
             } else if viewModel.isGameOver {
                 GameOverView(score: viewModel.score, totalMax: viewModel.questions.count * 100) {
-                    viewModel.startGame()
+                    Task { await viewModel.startDynamicGame(topic: dynamicTopic ?? "Hong Kong History") }
                 }
-
                 .onAppear {
                     if !viewModel.isScoreSettled {
                         userPoints += viewModel.score
@@ -221,16 +245,16 @@ struct QuizView: View {
                         .padding(.horizontal)
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                     }
-                    
                     Spacer()
                 }
                 .padding(.top)
-            } else {
-                ProgressView("Preparing quiz...")
             }
         }
-        .navigationTitle("Culture Challenge")
+        .navigationTitle(dynamicTopic != nil ? "\(dynamicTopic!.capitalized) Challenge" : "Culture Challenge")
         .navigationBarTitleDisplayMode(.inline)
+        .onAppear {
+            Task { await viewModel.startDynamicGame(topic: dynamicTopic ?? "Hong Kong History") }
+        }
     }
 }
 
@@ -261,10 +285,7 @@ struct OptionButton: View {
             .padding()
             .background(backgroundColor)
             .cornerRadius(12)
-            .overlay(
-                RoundedRectangle(cornerRadius: 12)
-                    .stroke(borderColor, lineWidth: 2)
-            )
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(borderColor, lineWidth: 2))
         }
         .disabled(isSubmitted)
     }
@@ -301,22 +322,15 @@ struct GameOverView: View {
             Image(systemName: "star.circle.fill")
                 .font(.system(size: 80))
                 .foregroundColor(.yellow)
-            
             Text("Quiz Completed!")
                 .font(.largeTitle)
                 .bold()
-            
             Text("You scored")
                 .font(.title3)
                 .foregroundColor(.secondary)
-            
             Text("\(score) / \(totalMax)")
                 .font(.system(size: 48, weight: .black, design: .rounded))
                 .foregroundColor(.green)
-            
-            Text("Great job discovering Hong Kong's heritage!")
-                .multilineTextAlignment(.center)
-                .padding(.horizontal)
             
             Button(action: playAgainAction) {
                 Text("Play Again")
@@ -334,7 +348,5 @@ struct GameOverView: View {
 }
 
 #Preview {
-    NavigationView {
-        QuizView(userPoints: .constant(350))
-    }
+    QuizView(userPoints: .constant(0))
 }

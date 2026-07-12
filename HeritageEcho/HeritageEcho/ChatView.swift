@@ -37,8 +37,14 @@ class ChatViewModel: ObservableObject {
     private let ollamaHostIP = "127.0.0.1"
     private let ollamaModel = "llama3"
     
-    init() {
-        messages.append(ChatMessage(role: .assistant, content: "Hello! I am your AI History Tutor. Ask me anything about Hong Kong's heritage, Lingnan architecture, or the historical maps you've discovered!"))
+    init(scannedObject: String? = nil) {
+        if let object = scannedObject {
+            messages.append(ChatMessage(role: .system, content: "You are an AI Tutor. The user just scanned a '\(object)' using their AR camera. Base your educational facts, history, or scientific explanations around this object."))
+            
+            messages.append(ChatMessage(role: .assistant, content: "I see you scanned a \(object.capitalized)! Ask me anything about its history, how it's made, or fun facts!"))
+        } else {
+            messages.append(ChatMessage(role: .assistant, content: "Hello! I am your AI History Tutor. Ask me anything!"))
+        }
     }
     
     func sendMessage() async {
@@ -50,7 +56,7 @@ class ChatViewModel: ObservableObject {
         inputText = ""
         isTyping = true
         
-        let history = messages.map { OllamaMessage(role: $0.role == .user ? "user" : "assistant", content: $0.content) }
+        let history = messages.map { OllamaMessage(role: "\($0.role)", content: $0.content) }
         let requestBody = OllamaChatRequest(model: ollamaModel, messages: history, stream: false)
         
         guard let url = URL(string: "http://\(ollamaHostIP):11434/api/chat") else {
@@ -64,7 +70,6 @@ class ChatViewModel: ObservableObject {
         
         do {
             request.httpBody = try JSONEncoder().encode(requestBody)
-            
             let (data, response) = try await URLSession.shared.data(for: request)
             
             guard let httpResponse = response as? HTTPURLResponse, httpResponse.statusCode == 200 else {
@@ -79,7 +84,7 @@ class ChatViewModel: ObservableObject {
             self.isTyping = false
             
         } catch {
-            handleError("Failed to connect: \(error.localizedDescription)\n\nTip: If on physical iPhone, ensure Mac IP is used and OLLAMA_HOST is set to 0.0.0.0 on Mac.")
+            handleError("Failed to connect: \(error.localizedDescription)")
         }
     }
     
@@ -90,15 +95,21 @@ class ChatViewModel: ObservableObject {
 }
 
 struct ChatView: View {
-    @StateObject private var viewModel = ChatViewModel()
+    @StateObject private var viewModel: ChatViewModel
     @FocusState private var isFocused: Bool
     
+    init(scannedObject: String? = nil) {
+        _viewModel = StateObject(wrappedValue: ChatViewModel(scannedObject: scannedObject))
+    }
+    
+    // ... (Body 內的 UI 程式碼與原本完全相同，省略重複部分以保持簡潔) ...
     var body: some View {
         VStack(spacing: 0) {
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(spacing: 12) {
-                        ForEach(viewModel.messages) { message in
+                        // 過濾掉 system message 不顯示在 UI 上
+                        ForEach(viewModel.messages.filter { $0.role != .system }) { message in
                             MessageBubble(message: message)
                                 .id(message.id)
                         }
@@ -226,7 +237,5 @@ struct RoundedCorner: Shape {
 }
 
 #Preview {
-    NavigationView {
-        ChatView()
-    }
+    ChatView()
 }

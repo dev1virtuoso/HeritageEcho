@@ -150,10 +150,17 @@ struct HeritageEchoHomeView: View {
                                     let isEffectivelyUnlocked = location.isUnlocked || isDevModeActive
                                     
                                     if isEffectivelyUnlocked {
-                                        NavigationLink(destination: LocationDetailView(location: location, userPoints: $userPoints)) {
-                                            LocationCard(location: location, isUnlocked: true)
+                                        if location.name.contains("Tutorial") {
+                                            NavigationLink(destination: TutorialView(userPoints: $userPoints)) {
+                                                LocationCard(location: location, isUnlocked: true)
+                                            }
+                                            .buttonStyle(PlainButtonStyle())
+                                        } else {
+                                            NavigationLink(destination: LocationDetailView(location: location, userPoints: $userPoints)) {
+                                                LocationCard(location: location, isUnlocked: true)
+                                            }
+                                            .buttonStyle(PlainButtonStyle())
                                         }
-                                        .buttonStyle(PlainButtonStyle())
                                     } else {
                                         Button(action: {
                                             selectedLockedLocation = location
@@ -221,7 +228,6 @@ struct HeritageEchoHomeView: View {
         }
     }
 }
-
 
 struct LocationCard: View {
     let location: CulturalLocation
@@ -332,7 +338,6 @@ struct LocationDetailView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 20) {
-                // Location Header
                 VStack(spacing: 12) {
                     Image(systemName: location.icon)
                         .font(.system(size: 60))
@@ -352,7 +357,6 @@ struct LocationDetailView: View {
                 }
                 .padding(.vertical)
                 
-                // Feature Grid for this specific location
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 16) {
                     
                     NavigationLink(destination: Text("GIS Historical Map for \(location.name)")) {
