@@ -55,7 +55,6 @@ struct HeritageEchoHomeView: View {
                     }
                     .padding(.horizontal)
                     
-                    // MARK: - 2. Core Feature: AR History Restoration (RealityKit)
                     NavigationLink(destination: Text("RealityKit AR Camera View")) {
                         ZStack(alignment: .bottomLeading) {
                             RoundedRectangle(cornerRadius: 20)
@@ -83,7 +82,6 @@ struct HeritageEchoHomeView: View {
                     
                     LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 16) {
                         
-                        // Feature A: Open3DHK GIS Map Overlay
                         NavigationLink(destination: Text("GIS Historical Map Layer View")) {
                             HomeMenuCard(
                                 icon: "map.fill",
@@ -93,7 +91,7 @@ struct HeritageEchoHomeView: View {
                             )
                         }
 
-                        NavigationLink(destination: Text("AI Tutor Chat View")) {
+                        NavigationLink(destination: ChatView()) {
                             HomeMenuCard(
                                 icon: "brain.head.profile",
                                 title: "AI History Tutor",
@@ -146,7 +144,6 @@ struct HeritageEchoHomeView: View {
         }
     }
     
-    // TTS Playback Logic
     private func speakWelcomeMessage() {
         let text = "Welcome to Heritage Echo. This app features AR history restoration, chronological map overlays, an AI history tutor, and cultural quiz mini-games. Tap any section to start exploring Hong Kong's heritage."
         let utterance = AVSpeechUtterance(string: text)
