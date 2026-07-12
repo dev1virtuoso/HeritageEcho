@@ -34,8 +34,8 @@ class ChatViewModel: ObservableObject {
     @Published var inputText: String = ""
     @Published var isTyping: Bool = false
     
-    private let ollamaHostIP = "127.0.0.1"
-    private let ollamaModel = "llama3"
+    private let ollamaHostIP = ProcessInfo.processInfo.environment["OLLAMA_HOST_IP"] ?? "127.0.0.1"
+    private let ollamaModel = ProcessInfo.processInfo.environment["OLLAMA_MODEL_TAG"] ?? "gemma4:e4b-mlx"
     
     init(scannedObject: String? = nil) {
         if let object = scannedObject {
@@ -60,6 +60,7 @@ class ChatViewModel: ObservableObject {
         let requestBody = OllamaChatRequest(model: ollamaModel, messages: history, stream: false)
         
         guard let url = URL(string: "http://\(ollamaHostIP):11434/api/chat") else {
+            print("[Ollama Chat] Configuration URL failed for target host: \(ollamaHostIP)")
             handleError("Invalid URL configuration.")
             return
         }
@@ -67,12 +68,20 @@ class ChatViewModel: ObservableObject {
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.timeoutInterval = 30.0
         
         do {
             request.httpBody = try JSONEncoder().encode(requestBody)
+            print("[Ollama Chat] Stream Session sending payload to model '\(ollamaModel)'")
             let (data, response) = try await URLSession.shared.data(for: request)
             
-            guard let httpResponse = response as? HTTPURLResponse, httpResponse.statusCode == 200 else {
+            guard let httpResponse = response as? HTTPURLResponse else {
+                handleError("Network response interface compromised.")
+                return
+            }
+            
+            guard httpResponse.statusCode == 200 else {
+                print("[Ollama Chat] Target host rejected tokens with status code: \(httpResponse.statusCode)")
                 handleError("Server error. Make sure Ollama is running.")
                 return
             }
@@ -82,8 +91,10 @@ class ChatViewModel: ObservableObject {
             
             self.messages.append(botMsg)
             self.isTyping = false
+            print("[Ollama Chat] Generation successfully captured from \(ollamaModel)")
             
         } catch {
+            print("[Ollama Chat] Critical session pipeline error: \(error.localizedDescription)")
             handleError("Failed to connect: \(error.localizedDescription)")
         }
     }
@@ -102,13 +113,11 @@ struct ChatView: View {
         _viewModel = StateObject(wrappedValue: ChatViewModel(scannedObject: scannedObject))
     }
     
-    // ... (Body 內的 UI 程式碼與原本完全相同，省略重複部分以保持簡潔) ...
     var body: some View {
         VStack(spacing: 0) {
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(spacing: 12) {
-                        // 過濾掉 system message 不顯示在 UI 上
                         ForEach(viewModel.messages.filter { $0.role != .system }) { message in
                             MessageBubble(message: message)
                                 .id(message.id)
