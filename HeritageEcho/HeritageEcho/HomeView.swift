@@ -269,8 +269,10 @@ struct LocationDetailView: View {
                 }
                 .padding(.vertical)
                 
+                // The LazyVGrid displaying all available features for the location
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 16) {
                     
+                    // 1. Existing Vector Map
                     NavigationLink(destination: HeritageMapView(geoJSONFileName: "monuments.geojson")) {
                         HomeMenuCard(
                             icon: "map.fill",
@@ -279,7 +281,18 @@ struct LocationDetailView: View {
                             color: .blue
                         )
                     }
+                    
+                    // 2. NEW: Timeline Slider View (Raster/DOP Map)
+                    NavigationLink(destination: TimelineSliderView()) {
+                        HomeMenuCard(
+                            icon: "clock.arrow.circlepath",
+                            title: "Time Map",
+                            description: "Slide through historical aerial imagery.",
+                            color: .orange
+                        )
+                    }
 
+                    // 3. Existing AI Tutor
                     NavigationLink(destination: ChatView(scannedObject: location.name)) {
                         HomeMenuCard(
                             icon: "brain.head.profile",
@@ -289,6 +302,7 @@ struct LocationDetailView: View {
                         )
                     }
                     
+                    // 4. Existing Culture Quiz
                     NavigationLink(destination: QuizView(userPoints: $userPoints, dynamicTopic: location.name)) {
                         HomeMenuCard(
                             icon: "gamecontroller.fill",
@@ -298,6 +312,7 @@ struct LocationDetailView: View {
                         )
                     }
                     
+                    // 5. Existing Architecture View
                     NavigationLink(destination: ArchitectureAnalysisView(location: location)) {
                         HomeMenuCard(
                             icon: "house.and.flag.fill",
