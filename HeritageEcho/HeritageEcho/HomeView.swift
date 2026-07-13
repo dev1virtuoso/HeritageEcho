@@ -1,4 +1,8 @@
 import SwiftUI
+import RealityKit
+import ARKit
+import CoreLocation
+import Combine
 import AVFoundation
 import MapKit
 
@@ -267,11 +271,11 @@ struct LocationDetailView: View {
                 
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 16) {
                     
-                    NavigationLink(destination: HistoricalMapView(location: location)) {
+                    NavigationLink(destination: HeritageMapView(geoJSONFileName: "monuments.geojson")) {
                         HomeMenuCard(
                             icon: "map.fill",
                             title: "Historical Maps",
-                            description: "View the 1970s geographic overlay.",
+                            description: "View dynamic GeoJSON map overlay.",
                             color: .blue
                         )
                     }
@@ -310,23 +314,6 @@ struct LocationDetailView: View {
         .navigationTitle("Location Hub")
         .navigationBarTitleDisplayMode(.inline)
         .background(Color(uiColor: .systemGroupedBackground).ignoresSafeArea())
-    }
-}
-
-struct HistoricalMapView: View {
-    let location: CulturalLocation
-    @State private var region = MKCoordinateRegion(
-        center: CLLocationCoordinate2D(latitude: 22.2936, longitude: 114.1693),
-        span: MKCoordinateSpan(latitudeDelta: 0.01, longitudeDelta: 0.01)
-    )
-
-    var body: some View {
-        Map(coordinateRegion: $region, annotationItems: [location]) { loc in
-            MapMarker(coordinate: CLLocationCoordinate2D(latitude: 22.2936, longitude: 114.1693), tint: .blue)
-        }
-        .navigationTitle("\(location.name) Map")
-        .navigationBarTitleDisplayMode(.inline)
-        .edgesIgnoringSafeArea(.bottom)
     }
 }
 
@@ -372,7 +359,6 @@ struct ArchitectureAnalysisView: View {
         .background(Color(uiColor: .systemGroupedBackground).ignoresSafeArea())
     }
 }
-
 
 struct HomeMenuCard: View {
     var icon: String
