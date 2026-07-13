@@ -36,77 +36,80 @@ enum HeritageConstants {
 }
 
 @MainActor
-class ARCameraViewModel: ObservableObject {
+class ARCameraViewModel: NSObject, ObservableObject, CLLocationManagerDelegate {
     @Published var isGeoTrackingSupported: Bool = true
     @Published var sessionStateText: String = "Initializing AR..."
     @Published var trackingError: String? = nil
     
+    private let locationManager = CLLocationManager()
+    
+    override init() {
+        super.init()
+    }
+    
     func checkSupport() {
+        AVCaptureDevice.requestAccess(for: .video) { granted in
+            DispatchQueue.main.async {
+                if !granted {
+                    self.trackingError = "Camera permission is permanently required for AR."
+                    self.isGeoTrackingSupported = false
+                }
+            }
+        }
+        
+        locationManager.delegate = self
+        locationManager.requestWhenInUseAuthorization()
+        
         if !ARGeoTrackingConfiguration.isSupported {
             self.isGeoTrackingSupported = false
             self.trackingError = "AR Geo-Tracking is not supported in your current region or device."
+        }
+    }
+    
+    
+    nonisolated func locationManager(_ manager: CLLocationManager, didChangeAuthorization status: CLAuthorizationStatus) {
+        DispatchQueue.main.async {
+            if status == .denied || status == .restricted {
+                self.trackingError = "Location permission is required for AR Geo-Tracking localization."
+                self.isGeoTrackingSupported = false
+            }
         }
     }
 }
 
 struct ARCameraView: View {
     @StateObject private var viewModel = ARCameraViewModel()
-    @Environment(\.dismiss) var dismiss
     
     var body: some View {
-        ZStack {
-            if viewModel.isGeoTrackingSupported {
-                ARViewContainer(viewModel: viewModel)
-                    .ignoresSafeArea()
-            } else {
-                Color.black.ignoresSafeArea()
-            }
+        ZStack(alignment: .bottom) {
+            ARViewContainer(viewModel: viewModel)
+                .ignoresSafeArea()
             
-            VStack {
-                HStack {
-                    Button(action: {
-                        dismiss()
-                    }) {
-                        Image(systemName: "xmark.circle.fill")
-                            .font(.system(size: 30))
-                            .foregroundColor(.white)
-                            .padding()
-                            .shadow(radius: 5)
-                    }
-                    Spacer()
-                }
-                
-                Spacer()
-                
-                // Status Bar
-                VStack(spacing: 8) {
-                    if let error = viewModel.trackingError {
-                        HStack {
-                            Image(systemName: "exclamationmark.triangle.fill")
-                            Text(error)
-                                .font(.caption)
-                                .bold()
-                        }
-                        .foregroundColor(.red)
+            VStack(spacing: 8) {
+                if let error = viewModel.trackingError {
+                    Text(error)
+                        .font(.subheadline)
+                        .foregroundColor(.white)
                         .padding()
-                        .background(Color.black.opacity(0.8))
+                        .background(Color.red.opacity(0.8))
                         .cornerRadius(12)
-                    } else {
-                        Text(viewModel.sessionStateText)
-                            .font(.headline)
-                            .foregroundColor(.white)
-                            .padding()
-                            .background(Color.black.opacity(0.6))
-                            .cornerRadius(12)
-                    }
+                        .padding(.horizontal)
                 }
-                .padding(.bottom, 40)
+                
+                Text(viewModel.sessionStateText)
+                    .font(.headline)
+                    .foregroundColor(.white)
+                    .padding()
+                    .background(Color.black.opacity(0.75))
+                    .cornerRadius(12)
             }
+            .padding(.bottom, 40)
         }
         .onAppear {
             viewModel.checkSupport()
         }
-        .navigationBarHidden(true)
+        .navigationTitle("AR Scanner")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 
@@ -116,6 +119,8 @@ struct ARViewContainer: UIViewRepresentable {
     func makeUIView(context: Context) -> ARView {
         let arView = ARView(frame: .zero)
         arView.session.delegate = context.coordinator
+        
+        context.coordinator.arView = arView
         
         arView.environment.sceneUnderstanding.options.insert(.occlusion)
         
@@ -145,9 +150,9 @@ struct ARViewContainer: UIViewRepresentable {
     }
 }
 
-// MARK: - ARCoordinator
 class ARCoordinator: NSObject, ARSessionDelegate {
     let viewModel: ARCameraViewModel
+    weak var arView: ARView?
     private var anchoredModels: Set<UUID> = []
     
     init(viewModel: ARCameraViewModel) {
@@ -155,7 +160,7 @@ class ARCoordinator: NSObject, ARSessionDelegate {
     }
     
     func session(_ session: ARSession, didAdd anchors: [ARAnchor]) {
-        guard let arView = session.delegate as? ARCoordinator else { return }
+        guard let arView = self.arView else { return }
         
         for anchor in anchors {
             guard let geoAnchor = anchor as? ARGeoAnchor,
@@ -167,16 +172,11 @@ class ARCoordinator: NSObject, ARSessionDelegate {
             let anchorEntity = AnchorEntity(anchor: geoAnchor)
             anchorEntity.addChild(entity)
             
-            if let windowScene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
-               let keyWindow = windowScene.windows.first(where: { $0.isKeyWindow }),
-               let rootVC = keyWindow.rootViewController {
-                
-                findARView(in: rootVC.view)?.scene.addAnchor(anchorEntity)
-                anchoredModels.insert(geoAnchor.identifier)
-                
-                DispatchQueue.main.async {
-                    self.viewModel.sessionStateText = "Found \(locationData.name)!"
-                }
+            arView.scene.addAnchor(anchorEntity)
+            anchoredModels.insert(geoAnchor.identifier)
+            
+            DispatchQueue.main.async {
+                self.viewModel.sessionStateText = "Found \(locationData.name)!"
             }
         }
     }
@@ -209,9 +209,7 @@ class ARCoordinator: NSObject, ARSessionDelegate {
     }
     
     private func createHistoricalOverlay(for location: HeritageLocation) -> ModelEntity {
-
         let mesh = MeshResource.generatePlane(width: location.physicalWidth, depth: location.physicalHeight)
-        
         var material = UnlitMaterial()
         
         if let texture = try? TextureResource.load(named: location.historicalImageName) {
@@ -221,11 +219,12 @@ class ARCoordinator: NSObject, ARSessionDelegate {
         }
         
         let entity = ModelEntity(mesh: mesh, materials: [material])
-
-        entity.transform.rotation = simd_quatf(angle: .pi/2, axis: [1, 0, 0])
+        
+        entity.components.set(BillboardComponent())
         
         return entity
     }
+}
     
     private func findARView(in view: UIView) -> ARView? {
         if let arView = view as? ARView {
@@ -238,7 +237,6 @@ class ARCoordinator: NSObject, ARSessionDelegate {
         }
         return nil
     }
-}
 
 #Preview {
     ARCameraView()

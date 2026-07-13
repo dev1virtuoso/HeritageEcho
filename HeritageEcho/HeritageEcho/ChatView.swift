@@ -23,8 +23,10 @@ struct ChatMessage: Identifiable {
     let role: MessageRole
     let content: String
     
-    enum MessageRole {
-        case user, assistant, system
+    enum MessageRole: String, Codable {
+        case user = "user"
+        case assistant = "assistant"
+        case system = "system"
     }
 }
 
@@ -56,33 +58,30 @@ class ChatViewModel: ObservableObject {
         inputText = ""
         isTyping = true
         
-        let history = messages.map { OllamaMessage(role: "\($0.role)", content: $0.content) }
+        let history = messages.map { OllamaMessage(role: $0.role.rawValue, content: $0.content) }
         let requestBody = OllamaChatRequest(model: ollamaModel, messages: history, stream: false)
         
         guard let url = URL(string: "http://\(ollamaHostIP):11434/api/chat") else {
-            print("[Ollama Chat] Configuration URL failed for target host: \(ollamaHostIP)")
-            handleError("Invalid URL configuration.")
+            handleError("Invalid URL configuration. The AI server host IP is misconfigured.")
             return
         }
         
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.timeoutInterval = 30.0
+        request.timeoutInterval = 60.0
         
         do {
             request.httpBody = try JSONEncoder().encode(requestBody)
-            print("[Ollama Chat] Stream Session sending payload to model '\(ollamaModel)'")
             let (data, response) = try await URLSession.shared.data(for: request)
             
             guard let httpResponse = response as? HTTPURLResponse else {
-                handleError("Network response interface compromised.")
+                handleError("Unable to reach the AI tutor. Please verify your network or local server status.")
                 return
             }
             
             guard httpResponse.statusCode == 200 else {
-                print("[Ollama Chat] Target host rejected tokens with status code: \(httpResponse.statusCode)")
-                handleError("Server error. Make sure Ollama is running.")
+                handleError("AI Tutor service error. (Status: \(httpResponse.statusCode))")
                 return
             }
             
@@ -91,16 +90,14 @@ class ChatViewModel: ObservableObject {
             
             self.messages.append(botMsg)
             self.isTyping = false
-            print("[Ollama Chat] Generation successfully captured from \(ollamaModel)")
             
         } catch {
-            print("[Ollama Chat] Critical session pipeline error: \(error.localizedDescription)")
-            handleError("Failed to connect: \(error.localizedDescription)")
+            handleError("Connection to AI lost: \(error.localizedDescription)")
         }
     }
     
     private func handleError(_ errorMessage: String) {
-        messages.append(ChatMessage(role: .assistant, content: "⚠️ \(errorMessage)"))
+        messages.append(ChatMessage(role: .assistant, content: " \(errorMessage)"))
         isTyping = false
     }
 }

@@ -1,5 +1,6 @@
 import SwiftUI
 import AVFoundation
+import MapKit
 
 struct CulturalLocation: Identifiable {
     let id = UUID()
@@ -11,12 +12,13 @@ struct CulturalLocation: Identifiable {
 }
 
 struct HeritageEchoHomeView: View {
-    @State private var userPoints: Int = 350
-    @State private var nextRewardPoints: Int = 500
-    @State private var userName: String = "Carson Wu"
+    @AppStorage("userPoints") private var userPoints: Int = 350
+    @AppStorage("nextRewardPoints") private var nextRewardPoints: Int = 500
+    @AppStorage("userName") private var userName: String = "Carson Wu"
+    @AppStorage("isDevModeActive") private var isDevModeActive: Bool = false
+    @AppStorage("unlockedLocationsData") private var unlockedLocationsData: String = "Tutorial: The Echo Artifact"
     
     @State private var devModeTapCount: Int = 0
-    @State private var isDevModeActive: Bool = false
     
     @State private var locations: [CulturalLocation] = [
         CulturalLocation(
@@ -147,7 +149,7 @@ struct HeritageEchoHomeView: View {
                             
                             LazyVStack(spacing: 16) {
                                 ForEach(locations) { location in
-                                    let isEffectivelyUnlocked = location.isUnlocked || isDevModeActive
+                                    let isEffectivelyUnlocked = location.isUnlocked || isDevModeActive || unlockedLocationsData.contains(location.name)
                                     
                                     if isEffectivelyUnlocked {
                                         if location.name.contains("Tutorial") {
@@ -208,125 +210,31 @@ struct HeritageEchoHomeView: View {
         devModeTapCount += 1
         if devModeTapCount >= 5 {
             withAnimation {
-                isDevModeActive = true
+                isDevModeActive.toggle()
             }
+            devModeTapCount = 0
             let generator = UINotificationFeedbackGenerator()
             generator.notificationOccurred(.success)
         }
     }
     
     private func speakWelcomeMessage() {
+        do {
+            try AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio, options: .duckOthers)
+            try AVAudioSession.sharedInstance().setActive(true)
+        } catch {
+            print("Audio Session configuration failed: \(error.localizedDescription)")
+        }
+        
         let text = "Welcome to the Heritage Echo Mission Board. Tap 'Open AR Scanner' to scan landmarks in the real world. Unlocked locations will appear here, giving you access to historical maps, AI tutoring, and cultural quizzes."
         let utterance = AVSpeechUtterance(string: text)
-        utterance.voice = AVSpeechSynthesisVoice(language: "en-HK")
+        utterance.voice = AVSpeechSynthesisVoice(language: "en-HK") ?? AVSpeechSynthesisVoice(language: "en-US")
         utterance.rate = 0.5
         
         if synthesizer.isSpeaking {
             synthesizer.stopSpeaking(at: .immediate)
         } else {
             synthesizer.speak(utterance)
-        }
-    }
-}
-
-struct LocationCard: View {
-    let location: CulturalLocation
-    let isUnlocked: Bool
-    
-    var body: some View {
-        HStack(spacing: 16) {
-            ZStack {
-                Circle()
-                    .fill(isUnlocked ? Color.blue.opacity(0.15) : Color(uiColor: .systemGray5))
-                    .frame(width: 60, height: 60)
-                
-                Image(systemName: isUnlocked ? location.icon : "lock.fill")
-                    .font(.title2)
-                    .foregroundColor(isUnlocked ? .blue : .gray)
-            }
-            
-            VStack(alignment: .leading, spacing: 6) {
-                Text(location.name)
-                    .font(.headline)
-                    .foregroundColor(isUnlocked ? .primary : .secondary)
-                
-                Text(isUnlocked ? "Unlocked - Tap to explore features" : location.hint)
-                    .font(.caption)
-                    .foregroundColor(.secondary)
-                    .lineLimit(2)
-                    .multilineTextAlignment(.leading)
-            }
-            
-            Spacer()
-            
-            Image(systemName: "chevron.right")
-                .foregroundColor(isUnlocked ? .blue : .gray)
-                .opacity(0.5)
-        }
-        .padding()
-        .background(Color(uiColor: .systemBackground))
-        .cornerRadius(16)
-        .shadow(color: Color.black.opacity(0.05), radius: 8, x: 0, y: 4)
-    }
-}
-
-struct LockedLocationSheet: View {
-    let location: CulturalLocation
-    @Environment(\.dismiss) var dismiss
-    
-    var body: some View {
-        NavigationView {
-            VStack(spacing: 24) {
-                Image(systemName: "lock.shield.fill")
-                    .font(.system(size: 80))
-                    .foregroundColor(.secondary)
-                    .padding(.top, 40)
-                
-                Text("Location Locked")
-                    .font(.title)
-                    .bold()
-                
-                Text("To unlock the interactive features for **\(location.name)**, you must visit the physical site.")
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal)
-                
-                VStack(alignment: .leading, spacing: 12) {
-                    Text("Unlock Requirement:")
-                        .font(.headline)
-                    Text(location.unlockRequirement)
-                        .font(.body)
-                        .foregroundColor(.secondary)
-                }
-                .padding()
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color(uiColor: .systemGray6))
-                .cornerRadius(12)
-                .padding(.horizontal)
-                
-                Spacer()
-                
-                Button(action: {
-                    dismiss()
-                }) {
-                    Text("Got it")
-                        .font(.headline)
-                        .foregroundColor(.white)
-                        .frame(maxWidth: .infinity)
-                        .padding()
-                        .background(Color.blue)
-                        .cornerRadius(16)
-                }
-                .padding(.horizontal)
-                .padding(.bottom, 20)
-            }
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    Button("Close") {
-                        dismiss()
-                    }
-                }
-            }
         }
     }
 }
@@ -359,7 +267,7 @@ struct LocationDetailView: View {
                 
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 16) {
                     
-                    NavigationLink(destination: Text("GIS Historical Map for \(location.name)")) {
+                    NavigationLink(destination: HistoricalMapView(location: location)) {
                         HomeMenuCard(
                             icon: "map.fill",
                             title: "Historical Maps",
@@ -368,7 +276,7 @@ struct LocationDetailView: View {
                         )
                     }
 
-                    NavigationLink(destination: ChatView()) {
+                    NavigationLink(destination: ChatView(scannedObject: location.name)) {
                         HomeMenuCard(
                             icon: "brain.head.profile",
                             title: "AI Tutor",
@@ -377,7 +285,7 @@ struct LocationDetailView: View {
                         )
                     }
                     
-                    NavigationLink(destination: QuizView(userPoints: $userPoints)) {
+                    NavigationLink(destination: QuizView(userPoints: $userPoints, dynamicTopic: location.name)) {
                         HomeMenuCard(
                             icon: "gamecontroller.fill",
                             title: "Culture Quiz",
@@ -386,7 +294,7 @@ struct LocationDetailView: View {
                         )
                     }
                     
-                    NavigationLink(destination: Text("Architecture Analysis for \(location.name)")) {
+                    NavigationLink(destination: ArchitectureAnalysisView(location: location)) {
                         HomeMenuCard(
                             icon: "house.and.flag.fill",
                             title: "Architecture",
@@ -404,6 +312,67 @@ struct LocationDetailView: View {
         .background(Color(uiColor: .systemGroupedBackground).ignoresSafeArea())
     }
 }
+
+struct HistoricalMapView: View {
+    let location: CulturalLocation
+    @State private var region = MKCoordinateRegion(
+        center: CLLocationCoordinate2D(latitude: 22.2936, longitude: 114.1693),
+        span: MKCoordinateSpan(latitudeDelta: 0.01, longitudeDelta: 0.01)
+    )
+
+    var body: some View {
+        Map(coordinateRegion: $region, annotationItems: [location]) { loc in
+            MapMarker(coordinate: CLLocationCoordinate2D(latitude: 22.2936, longitude: 114.1693), tint: .blue)
+        }
+        .navigationTitle("\(location.name) Map")
+        .navigationBarTitleDisplayMode(.inline)
+        .edgesIgnoringSafeArea(.bottom)
+    }
+}
+
+struct ArchitectureAnalysisView: View {
+    let location: CulturalLocation
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                ZStack {
+                    Color(uiColor: .secondarySystemBackground)
+                    Image(systemName: "building.columns.fill")
+                        .font(.system(size: 80))
+                        .foregroundColor(.red)
+                        .padding(.vertical, 40)
+                }
+                .cornerRadius(16)
+                .padding(.horizontal)
+
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("Structural Style")
+                        .font(.title2)
+                        .bold()
+                    Text("The \(location.name) features distinct historical architectural elements, blending functional utility with enduring aesthetic value indicative of its era.")
+                        .font(.body)
+                        .foregroundColor(.secondary)
+
+                    Divider().padding(.vertical, 8)
+
+                    Text("Heritage Preservation")
+                        .font(.title2)
+                        .bold()
+                    Text("Maintained under local antiquities ordinances, this structure's key visual characteristics have been preserved using non-invasive reinforcement techniques to retain authenticity.")
+                        .font(.body)
+                        .foregroundColor(.secondary)
+                }
+                .padding(.horizontal)
+            }
+            .padding(.vertical)
+        }
+        .navigationTitle("Architecture: \(location.name)")
+        .navigationBarTitleDisplayMode(.inline)
+        .background(Color(uiColor: .systemGroupedBackground).ignoresSafeArea())
+    }
+}
+
 
 struct HomeMenuCard: View {
     var icon: String
@@ -440,6 +409,107 @@ struct HomeMenuCard: View {
         .background(Color(uiColor: .systemBackground))
         .cornerRadius(16)
         .shadow(color: Color.black.opacity(0.05), radius: 8, x: 0, y: 4)
+    }
+}
+
+struct LocationCard: View {
+    let location: CulturalLocation
+    let isUnlocked: Bool
+    
+    var body: some View {
+        HStack(spacing: 16) {
+            Image(systemName: location.icon)
+                .font(.title)
+                .foregroundColor(isUnlocked ? .white : .secondary)
+                .frame(width: 60, height: 60)
+                .background(isUnlocked ? Color.blue : Color(uiColor: .systemGray5))
+                .clipShape(Circle())
+            
+            VStack(alignment: .leading, spacing: 6) {
+                Text(location.name)
+                    .font(.headline)
+                    .foregroundColor(isUnlocked ? .primary : .secondary)
+                
+                if isUnlocked {
+                    Text("Unlocked - Tap to Explore")
+                        .font(.caption)
+                        .bold()
+                        .foregroundColor(.green)
+                } else {
+                    Text("Locked - Tap for hints")
+                        .font(.caption)
+                        .bold()
+                        .foregroundColor(.orange)
+                }
+            }
+            Spacer()
+            
+            Image(systemName: isUnlocked ? "chevron.right" : "lock.fill")
+                .foregroundColor(isUnlocked ? .blue : .secondary)
+        }
+        .padding()
+        .background(Color(uiColor: .systemBackground))
+        .cornerRadius(16)
+        .shadow(color: Color.black.opacity(0.05), radius: 5, y: 2)
+        .opacity(isUnlocked ? 1.0 : 0.7)
+    }
+}
+
+struct LockedLocationSheet: View {
+    let location: CulturalLocation
+    @Environment(\.dismiss) var dismiss
+    
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 24) {
+                Image(systemName: "lock.circle.fill")
+                    .font(.system(size: 80))
+                    .foregroundColor(.orange)
+                    .padding(.top, 40)
+                
+                Text("Location Locked")
+                    .font(.title)
+                    .bold()
+                
+                Text(location.name)
+                    .font(.title3)
+                    .foregroundColor(.secondary)
+                    .multilineTextAlignment(.center)
+                
+                VStack(alignment: .leading, spacing: 16) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("How to unlock:")
+                            .font(.headline)
+                        Text(location.unlockRequirement)
+                            .font(.body)
+                            .foregroundColor(.secondary)
+                    }
+                    
+                    Divider()
+                    
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Hint:")
+                            .font(.headline)
+                        Text(location.hint)
+                            .font(.body)
+                            .foregroundColor(.secondary)
+                    }
+                }
+                .padding()
+                .background(Color(uiColor: .secondarySystemBackground))
+                .cornerRadius(12)
+                .padding(.horizontal)
+                
+                Spacer()
+            }
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Button("Close") { dismiss() }
+                        .fontWeight(.bold)
+                }
+            }
+        }
     }
 }
 

@@ -56,7 +56,7 @@ class QuizViewModel: ObservableObject {
         self.isLoading = true
         self.isLoadingFailed = false
         
-        let prompt = "Generate 2 trivia multiple-choice questions about '\(topic)'. Output ONLY a valid JSON array format. Do not include markdown tags like ```json. The keys must be: 'question' (string), 'options' (array of 4 strings), 'correctIndex' (integer 0-3), and 'explanation' (string)."
+        let prompt = "Generate exactly 2 trivia multiple-choice questions about '\(topic)'. You must output ONLY a valid JSON array of objects. Do not write anything else. Do not use markdown blocks. Strict format: [{\"question\": \"...\", \"options\": [\"A\", \"B\", \"C\", \"D\"], \"correctIndex\": 0, \"explanation\": \"...\"}]"
         
         let requestBody = OllamaChatRequest(
             model: ollamaModel,
@@ -65,7 +65,6 @@ class QuizViewModel: ObservableObject {
         )
         
         guard let url = URL(string: "http://\(ollamaHostIP):11434/api/chat") else {
-            print("[Ollama Engine] Invalid configuration URL targeting host: \(ollamaHostIP)")
             self.isLoadingFailed = true
             self.isLoading = false
             return
@@ -74,36 +73,27 @@ class QuizViewModel: ObservableObject {
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.timeoutInterval = 30.0
+        request.timeoutInterval = 60.0
         
         do {
             request.httpBody = try JSONEncoder().encode(requestBody)
-            print("[Ollama Engine] Dispatching generation request to model '\(ollamaModel)'")
             let (data, response) = try await URLSession.shared.data(for: request)
             
-            guard let httpResponse = response as? HTTPURLResponse else {
-                throw URLError(.badServerResponse)
-            }
-            
-            guard httpResponse.statusCode == 200 else {
-                print("[Ollama Engine] HTTP Inference failure protocol status code: \(httpResponse.statusCode)")
+            guard let httpResponse = response as? HTTPURLResponse, httpResponse.statusCode == 200 else {
                 throw URLError(.badServerResponse)
             }
             
             let decodedResponse = try JSONDecoder().decode(OllamaChatResponse.self, from: data)
+            var jsonString = decodedResponse.message.content
             
-            var jsonString = decodedResponse.message.content.trimmingCharacters(in: .whitespacesAndNewlines)
-            
-            if jsonString.hasPrefix("```json") {
-                jsonString = jsonString.replacingOccurrences(of: "```json", with: "")
+            if let start = jsonString.firstIndex(of: "["),
+               let end = jsonString.lastIndex(of: "]") {
+                jsonString = String(jsonString[start...end])
+            } else {
+                throw URLError(.cannotParseResponse)
             }
-            if jsonString.hasSuffix("```") {
-                jsonString = String(jsonString.dropLast(3))
-            }
-            jsonString = jsonString.trimmingCharacters(in: .whitespacesAndNewlines)
             
             guard let jsonData = jsonString.data(using: .utf8) else {
-                print("[Ollama Engine] Failed to sequence down text into binary token buffers.")
                 throw URLError(.cannotDecodeContentData)
             }
             
@@ -116,7 +106,6 @@ class QuizViewModel: ObservableObject {
             self.isScoreSettled = false
             self.isLoading = false
             self.resetTurn()
-            print("[Ollama Engine] Successfully populated dynamic local questions from \(ollamaModel)")
             
         } catch {
             print("[Ollama Engine] Generation pipeline error caught: \(error.localizedDescription)")
