@@ -164,7 +164,6 @@ struct HeritageMapView: View {
     private func loadInitialData() {
         self.monuments = GeoJSONParser.loadMonuments(fromFileName: geoJSONFileName)
         
-        // Auto-focus camera on the first available record
         if let firstMonument = monuments.first {
             let region = MKCoordinateRegion(
                 center: firstMonument.geometry.centerCoordinate,

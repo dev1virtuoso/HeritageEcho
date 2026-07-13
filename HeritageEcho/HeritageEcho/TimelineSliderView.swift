@@ -2,16 +2,14 @@ import SwiftUI
 import MapKit
 import Combine
 
-// MARK: - ViewModel with Combine Debounce
 @MainActor
 class TimelineViewModel: ObservableObject {
-    @Published var rawYearValue: Double = 1982.0 // Bound to the Slider
-    @Published var debouncedYear: Int = 1982     // Bound to the Map
+    @Published var rawYearValue: Double = 1980.0
+    @Published var debouncedYear: Int = 1980
     
     private var cancellables = Set<AnyCancellable>()
     
     init() {
-        // Debounce the slider value to prevent API spam
         $rawYearValue
             .debounce(for: .milliseconds(300), scheduler: RunLoop.main)
             .removeDuplicates()
@@ -22,35 +20,34 @@ class TimelineViewModel: ObservableObject {
     }
 }
 
-// MARK: - Main View
 struct TimelineSliderView: View {
     @StateObject private var viewModel = TimelineViewModel()
     @State private var isDragging: Bool = false
     
+    var targetCoordinate: CLLocationCoordinate2D
+    var locationName: String
+    
     var body: some View {
         ZStack(alignment: .bottom) {
-            // The map only updates when debouncedYear changes
-            HistoricalMapView(selectedYear: viewModel.debouncedYear)
+            HistoricalMapView(targetLocation: targetCoordinate)
                 .ignoresSafeArea()
             
-            // Floating Control Panel
             VStack(spacing: 12) {
                 HStack {
-                    Text("Historical Orthophoto (DOP)")
+                    Text("\(locationName) (Latest government photo)")
                         .font(.subheadline)
+                        .bold()
                         .foregroundColor(.secondary)
                     
                     Spacer()
                     
-                    // Show the exact year the user is sliding to in real-time
-                    Text("\(Int(viewModel.rawYearValue))")
+                    Text("\(Int(viewModel.rawYearValue)) 年")
                         .font(.headline)
                         .bold()
                         .monospacedDigit()
                         .foregroundColor(isDragging ? .purple : .primary)
                 }
                 
-                // Using onEditingChanged to track dragging state
                 Slider(
                     value: $viewModel.rawYearValue,
                     in: 1976...2023,
@@ -79,41 +76,37 @@ struct TimelineSliderView: View {
             .padding(.horizontal, 24)
             .padding(.bottom, 30)
         }
-        .navigationTitle("Time Map")
+        .navigationTitle("\(locationName) Time Map")
         .navigationBarTitleDisplayMode(.inline)
     }
 }
 
-// MARK: - Historical Map View (Bridge to MapKit)
 struct HistoricalMapView: UIViewRepresentable {
-    var selectedYear: Int
+    var targetLocation: CLLocationCoordinate2D
     
     func makeUIView(context: Context) -> MKMapView {
         let mapView = MKMapView()
         mapView.delegate = context.coordinator
-        mapView.mapType = .standard
         
-        // Default focus on Central, Hong Kong
-        let center = CLLocationCoordinate2D(latitude: 22.3193, longitude: 114.1694)
-        let span = MKCoordinateSpan(latitudeDelta: 0.05, longitudeDelta: 0.05)
-        mapView.setRegion(MKCoordinateRegion(center: center, span: span), animated: false)
+        mapView.mapType = .standard
+        mapView.pointOfInterestFilter = .excludingAll
+        
+        let closeUpSpan = MKCoordinateSpan(latitudeDelta: 0.01, longitudeDelta: 0.01)
+        mapView.setRegion(MKCoordinateRegion(center: targetLocation, span: closeUpSpan), animated: false)
+        
+        let imageryTemplate = "https://mapapi.geodata.gov.hk/gs/api/v1.0.0/xyz/imagery/WGS84/{z}/{x}/{y}.png"
+        let imageryOverlay = MKTileOverlay(urlTemplate: imageryTemplate)
+        imageryOverlay.isGeometryFlipped = false
+        imageryOverlay.canReplaceMapContent = true
+        imageryOverlay.minimumZ = 0
+        imageryOverlay.maximumZ = 20
+        
+        mapView.addOverlay(imageryOverlay, level: .aboveLabels)
         
         return mapView
     }
     
     func updateUIView(_ uiView: MKMapView, context: Context) {
-        // Clear previous tile overlays before adding the new year's imagery
-        uiView.removeOverlays(uiView.overlays)
-        
-        // Note: Update this URL template pattern when mapping specific LansD Lands Department API endpoints
-        let template = "https://mapapi.geodata.gov.hk/gs/api/v1.0.0/xyz/imagery/WGS84/{z}/{x}/{y}.png"
-        
-        let overlay = MKTileOverlay(urlTemplate: template)
-        overlay.canReplaceMapContent = false
-        overlay.minimumZ = 12
-        overlay.maximumZ = 19
-        
-        uiView.addOverlay(overlay, level: .aboveLabels)
     }
     
     func makeCoordinator() -> Coordinator {
@@ -131,5 +124,8 @@ struct HistoricalMapView: UIViewRepresentable {
 }
 
 #Preview {
-    TimelineSliderView()
+    TimelineSliderView(
+        targetCoordinate: CLLocationCoordinate2D(latitude: 22.2936, longitude: 114.1693),
+        locationName: "Tsim Sha Tsui Clock Tower"
+    )
 }
