@@ -40,7 +40,7 @@ class QuizViewModel: ObservableObject {
     var isScoreSettled: Bool = false
     
     private let ollamaHostIP = ProcessInfo.processInfo.environment["OLLAMA_HOST_IP"] ?? "127.0.0.1"
-    private let ollamaModel = ProcessInfo.processInfo.environment["OLLAMA_MODEL_TAG"] ?? "gemma4:e4b-mlx"
+    private let ollamaModel = ProcessInfo.processInfo.environment["OLLAMA_MODEL_TAG"] ?? "gemma4:e2b-mlx"
     
     var currentQuestion: QuizQuestion? {
         guard !questions.isEmpty && currentIndex < questions.count else { return nil }
