@@ -1,24 +1,8 @@
 import SwiftUI
 import Combine
+import MediaPipeTasksGenAI
 
-struct OllamaMessage: Codable {
-    let role: String
-    let content: String
-}
-
-struct OllamaChatRequest: Codable {
-    let model: String
-    let messages: [OllamaMessage]
-    let stream: Bool
-}
-
-struct OllamaChatResponse: Codable {
-    let model: String
-    let message: OllamaMessage
-    let done: Bool
-}
-
-struct ChatMessage: Identifiable {
+struct ChatMessage: Identifiable, Equatable {
     let id = UUID()
     let role: MessageRole
     let content: String
@@ -35,76 +19,119 @@ class ChatViewModel: ObservableObject {
     @Published var messages: [ChatMessage] = []
     @Published var inputText: String = ""
     @Published var isTyping: Bool = false
+    @Published var initializationError: String? = nil
+    @Published var isModelLoaded: Bool = false
     
-    private let ollamaHostIP = ProcessInfo.processInfo.environment["OLLAMA_HOST_IP"] ?? "127.0.0.1"
-    private let ollamaModel = ProcessInfo.processInfo.environment["OLLAMA_MODEL_TAG"] ?? "gemma4:e4b-mlx"
+    private var llmInference: LlmInference?
+    private var isGenerating = false
     
     init(scannedObject: String? = nil) {
         if let object = scannedObject {
             messages.append(ChatMessage(role: .system, content: "You are an AI Tutor. The user just scanned a '\(object)' using their AR camera. Base your educational facts, history, or scientific explanations around this object."))
-            
             messages.append(ChatMessage(role: .assistant, content: "I see you scanned a \(object.capitalized)! Ask me anything about its history, how it's made, or fun facts!"))
         } else {
-            messages.append(ChatMessage(role: .assistant, content: "Hello! I am your AI History Tutor. Ask me anything!"))
+            messages.append(ChatMessage(role: .assistant, content: "Hello! I am your local AI History Tutor running on-device. Ask me anything!"))
+        }
+        
+        Task {
+            await loadLocalModel()
+        }
+    }
+    
+    private func loadLocalModel() async {
+        print("Looking for model: gemma-2b-it-gpu-int4.bin")
+        
+        guard let modelPath = Bundle.main.path(forResource: "gemma-2b-it-gpu-int4", ofType: "bin") else {
+            await MainActor.run {
+                self.initializationError = "Model file not found! Please make sure gemma-2b-it-gpu-int4.bin has been added to the app bundle."
+            }
+            return
+        }
+        
+        print("Model found at: \(modelPath)")
+        
+        do {
+            let options = LlmInference.Options(modelPath: modelPath)
+            options.maxTokens = 1024
+            
+            self.llmInference = try LlmInference(options: options)
+            
+            await MainActor.run {
+                self.isModelLoaded = true
+                self.initializationError = nil
+                print("MediaPipe LLM loaded successfully!")
+            }
+        } catch {
+            await MainActor.run {
+                self.initializationError = "Failed to load model: \(error.localizedDescription)"
+                self.isModelLoaded = false
+            }
+            print("LlmInference init failed: \(error)")
         }
     }
     
     func sendMessage() async {
         let textToSend = inputText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !textToSend.isEmpty else { return }
+        guard !textToSend.isEmpty, !isGenerating else { return }
         
+        guard isModelLoaded, let engine = llmInference else {
+            handleError("The model is not ready yet")
+            return
+        }
+        
+        isGenerating = true
         let userMsg = ChatMessage(role: .user, content: textToSend)
         messages.append(userMsg)
         inputText = ""
         isTyping = true
         
-        let history = messages.map { OllamaMessage(role: $0.role.rawValue, content: $0.content) }
-        let requestBody = OllamaChatRequest(model: ollamaModel, messages: history, stream: false)
+        let recentMessages = Array(messages.suffix(8))
+        let conversationHistory = recentMessages
+            .map { "\($0.role.rawValue.capitalized): \($0.content)" }
+            .joined(separator: "\n")
         
-        guard let url = URL(string: "http://\(ollamaHostIP):11434/api/chat") else {
-            handleError("Invalid URL configuration. The AI server host IP is misconfigured.")
-            return
-        }
+        let formattedPrompt = """
+        You are a knowledgeable AI History Tutor helping users learn about cultural heritage.
+        Respond in a friendly, informative, and engaging way.
         
-        var request = URLRequest(url: url)
-        request.httpMethod = "POST"
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.timeoutInterval = 60.0
+        Conversation history:
+        \(conversationHistory)
         
-        do {
-            request.httpBody = try JSONEncoder().encode(requestBody)
-            let (data, response) = try await URLSession.shared.data(for: request)
-            
-            guard let httpResponse = response as? HTTPURLResponse else {
-                handleError("Unable to reach the AI tutor. Please verify your network or local server status.")
-                return
+        IMPORTANT: Respond ONLY as Assistant. Never generate User messages.
+        Keep your response natural and concise (within 150 words if possible).
+        
+        Assistant:
+        """
+        
+        Task.detached(priority: .userInitiated) {
+            do {
+                let response = try engine.generateResponse(inputText: formattedPrompt)
+                
+                await MainActor.run {
+                    let cleaned = response.trimmingCharacters(in: .whitespacesAndNewlines)
+                    let finalResponse = cleaned.isEmpty ? "That's an interesting question! Can you tell me more about your thoughts?" : cleaned
+                    self.messages.append(ChatMessage(role: .assistant, content: finalResponse))
+                    self.isTyping = false
+                    self.isGenerating = false
+                }
+            } catch {
+                await MainActor.run {
+                    self.handleError("Generation failed")
+                    self.isGenerating = false
+                }
             }
-            
-            guard httpResponse.statusCode == 200 else {
-                handleError("AI Tutor service error. (Status: \(httpResponse.statusCode))")
-                return
-            }
-            
-            let decodedResponse = try JSONDecoder().decode(OllamaChatResponse.self, from: data)
-            let botMsg = ChatMessage(role: .assistant, content: decodedResponse.message.content)
-            
-            self.messages.append(botMsg)
-            self.isTyping = false
-            
-        } catch {
-            handleError("Connection to AI lost: \(error.localizedDescription)")
         }
     }
     
     private func handleError(_ errorMessage: String) {
-        messages.append(ChatMessage(role: .assistant, content: " \(errorMessage)"))
+        messages.append(ChatMessage(role: .assistant, content: "\(errorMessage)"))
         isTyping = false
     }
 }
 
 struct ChatView: View {
     @StateObject private var viewModel: ChatViewModel
-    @FocusState private var isFocused: Bool
+    @FocusState private var isInputFocused: Bool
     
     init(scannedObject: String? = nil) {
         _viewModel = StateObject(wrappedValue: ChatViewModel(scannedObject: scannedObject))
@@ -114,62 +141,64 @@ struct ChatView: View {
         VStack(spacing: 0) {
             ScrollViewReader { proxy in
                 ScrollView {
-                    LazyVStack(spacing: 12) {
-                        ForEach(viewModel.messages.filter { $0.role != .system }) { message in
-                            MessageBubble(message: message)
-                                .id(message.id)
+                    LazyVStack(alignment: .leading, spacing: 12) {
+                        ForEach(viewModel.messages) { message in
+                            if message.role != .system {
+                                chatBubble(for: message)
+                                    .id(message.id)
+                            }
                         }
                         
                         if viewModel.isTyping {
-                            HStack {
+                            HStack(spacing: 8) {
                                 ProgressView()
-                                    .padding()
-                                    .background(Color(uiColor: .systemGray6))
-                                    .cornerRadius(16)
-                                Spacer()
+                                Text("Thinking...")
+                                    .font(.caption)
+                                    .foregroundColor(.secondary)
                             }
-                            .padding(.horizontal)
-                            .id("TypingIndicator")
+                            .padding()
+                            .id("typingIndicator")
                         }
                     }
-                    .padding(.vertical)
+                    .padding()
                 }
-                .onChange(of: viewModel.messages.count) { _ in
+                .onChange(of: viewModel.messages) { _ in
                     scrollToBottom(proxy: proxy)
                 }
                 .onChange(of: viewModel.isTyping) { _ in
                     scrollToBottom(proxy: proxy)
                 }
-                .onTapGesture {
-                    isFocused = false
-                }
             }
             
-            Divider()
+            if let errorMsg = viewModel.initializationError {
+                Text(errorMsg)
+                    .font(.caption)
+                    .foregroundColor(.red)
+                    .padding()
+                    .multilineTextAlignment(.center)
+            }
             
             HStack(spacing: 12) {
-                TextField("Ask about history...", text: $viewModel.inputText)
-                    .focused($isFocused)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 10)
-                    .background(Color(uiColor: .systemGray6))
-                    .cornerRadius(20)
-                    .submitLabel(.send)
-                    .onSubmit {
-                        Task { await viewModel.sendMessage() }
-                    }
+                TextField("Ask about your scan...", text: $viewModel.inputText)
+                    .textFieldStyle(.plain)
+                    .padding(12)
+                    .background(Color(uiColor: .secondarySystemBackground))
+                    .cornerRadius(16)
+                    .focused($isInputFocused)
                 
                 Button(action: {
-                    Task { await viewModel.sendMessage() }
+                    isInputFocused = false
+                    Task {
+                        await viewModel.sendMessage()
+                    }
                 }) {
                     Image(systemName: "paperplane.fill")
-                        .font(.system(size: 20))
                         .foregroundColor(.white)
-                        .padding(10)
+                        .padding(12)
                         .background(viewModel.inputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? Color.gray : Color.purple)
                         .clipShape(Circle())
                 }
-                .disabled(viewModel.inputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || viewModel.isTyping)
+                .disabled(viewModel.inputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
             .padding()
             .background(Color(uiColor: .systemBackground))
@@ -178,70 +207,36 @@ struct ChatView: View {
         .navigationBarTitleDisplayMode(.inline)
     }
     
+    @ViewBuilder
+    private func chatBubble(for message: ChatMessage) -> some View {
+        let isUser = message.role == .user
+        HStack {
+            if isUser { Spacer() }
+            
+            Text(message.content)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 10)
+                .background(isUser ? Color.purple : Color(uiColor: .secondarySystemBackground))
+                .foregroundColor(isUser ? .white : .primary)
+                .cornerRadius(16)
+            
+            if !isUser { Spacer() }
+        }
+    }
+    
     private func scrollToBottom(proxy: ScrollViewProxy) {
         withAnimation {
             if viewModel.isTyping {
-                proxy.scrollTo("TypingIndicator", anchor: .bottom)
-            } else if let last = viewModel.messages.last {
-                proxy.scrollTo(last.id, anchor: .bottom)
+                proxy.scrollTo("typingIndicator", anchor: .bottom)
+            } else if let lastMessage = viewModel.messages.last {
+                proxy.scrollTo(lastMessage.id, anchor: .bottom)
             }
         }
-    }
-}
-
-struct MessageBubble: View {
-    let message: ChatMessage
-    
-    var body: some View {
-        HStack {
-            if message.role == .user {
-                Spacer()
-                Text(message.content)
-                    .padding()
-                    .background(Color.purple)
-                    .foregroundColor(.white)
-                    .cornerRadius(16)
-                    .cornerRadius(4, corners: [.bottomRight])
-            } else {
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack {
-                        Image(systemName: "brain.head.profile")
-                            .font(.caption)
-                            .foregroundColor(.purple)
-                        Text("Tutor")
-                            .font(.caption)
-                            .foregroundColor(.secondary)
-                    }
-                    Text(message.content)
-                        .padding()
-                        .background(Color(uiColor: .systemGray6))
-                        .foregroundColor(.primary)
-                        .cornerRadius(16)
-                        .cornerRadius(4, corners: [.bottomLeft])
-                }
-                Spacer()
-            }
-        }
-        .padding(.horizontal)
-    }
-}
-
-extension View {
-    func cornerRadius(_ radius: CGFloat, corners: UIRectCorner) -> some View {
-        clipShape(RoundedCorner(radius: radius, corners: corners))
-    }
-}
-
-struct RoundedCorner: Shape {
-    var radius: CGFloat = .infinity
-    var corners: UIRectCorner = .allCorners
-
-    func path(in rect: CGRect) -> Path {
-        let path = UIBezierPath(roundedRect: rect, byRoundingCorners: corners, cornerRadii: CGSize(width: radius, height: radius))
-        return Path(path.cgPath)
     }
 }
 
 #Preview {
-    ChatView()
+    NavigationView {
+        ChatView(scannedObject: "Teapot")
+    }
 }

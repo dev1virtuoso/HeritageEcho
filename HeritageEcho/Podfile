@@ -1,0 +1,17 @@
+# Define the global platform for your project
+platform :ios, '15.0'
+
+target 'HeritageEcho' do
+  use_frameworks!
+
+  pod 'MediaPipeTasksGenAI'
+  pod 'MediaPipeTasksGenAIC'
+
+  target 'HeritageEchoTests' do
+    inherit! :search_paths
+  end
+
+  target 'HeritageEchoUITests' do
+    inherit! :search_paths
+  end
+end

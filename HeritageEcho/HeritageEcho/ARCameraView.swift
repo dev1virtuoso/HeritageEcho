@@ -497,7 +497,7 @@ class ARCoordinator: NSObject, ARSessionDelegate {
             applyOpacity(0.0, to: era1930Model)
         } else {
             applyOpacity(0.0, to: era1916Model)
-            applyOpacity(historicalOpacity, to: era1916Model)
+            applyOpacity(historicalOpacity, to: era1930Model)
         }
     }
     

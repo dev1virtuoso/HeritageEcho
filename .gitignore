@@ -3,3 +3,5 @@ HeritageEcho/HeritageEcho/dataset/DM_20260130_DM_20260130_150858_converted.geojs
 HeritageEcho/HeritageEcho/monuments.geojson
 /HeritageEcho/HeritageEcho/assets/tower
 /assets
+/HeritageEcho/Pods
+HeritageEcho/HeritageEcho/gemma-2b-it-gpu-int4.bin

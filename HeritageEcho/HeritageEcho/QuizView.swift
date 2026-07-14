@@ -1,5 +1,6 @@
 import SwiftUI
 import Combine
+import MediaPipeTasksGenAI
 
 struct QuizQuestion: Identifiable, Decodable {
     var id = UUID()
@@ -36,11 +37,12 @@ class QuizViewModel: ObservableObject {
     @Published var isGameOver: Bool = false
     @Published var isLoading: Bool = true
     @Published var isLoadingFailed: Bool = false
+    @Published var isModelLoaded: Bool = false
+    @Published var errorMessage: String? = nil
     
     var isScoreSettled: Bool = false
     
-    private let ollamaHostIP = ProcessInfo.processInfo.environment["OLLAMA_HOST_IP"] ?? "127.0.0.1"
-    private let ollamaModel = ProcessInfo.processInfo.environment["OLLAMA_MODEL_TAG"] ?? "gemma4:e2b-mlx"
+    private var llmInference: LlmInference?
     
     var currentQuestion: QuizQuestion? {
         guard !questions.isEmpty && currentIndex < questions.count else { return nil }
@@ -52,51 +54,98 @@ class QuizViewModel: ObservableObject {
         return Double(currentIndex) / Double(questions.count)
     }
     
+    init() {
+        Task {
+            await initializeLocalEngine()
+        }
+    }
+    
+    private func initializeLocalEngine() async {
+        guard let modelPath = Bundle.main.path(forResource: "gemma-2b-it-gpu-int4", ofType: "bin") else {
+            self.errorMessage = "Gemma local model file (.bin) not found in Xcode Bundle Resources."
+            self.isLoading = false
+            self.isLoadingFailed = true
+            return
+        }
+        
+        let options = LlmInference.Options(modelPath: modelPath)
+        options.maxTokens = 1024
+        
+        do {
+            let inferenceTask = try LlmInference(options: options)
+            self.llmInference = inferenceTask
+            self.isModelLoaded = true
+        } catch {
+            self.errorMessage = "Failed to initialize MediaPipe LlmInference: \(error.localizedDescription)"
+            self.isLoading = false
+            self.isLoadingFailed = true
+        }
+    }
+    
     func startDynamicGame(topic: String) async {
-        self.isLoading = true
-        self.isLoadingFailed = false
-        
-        let prompt = "Generate exactly 2 trivia multiple-choice questions about '\(topic)'. You must output ONLY a valid JSON array of objects. Do not write anything else. Do not use markdown blocks. Strict format: [{\"question\": \"...\", \"options\": [\"A\", \"B\", \"C\", \"D\"], \"correctIndex\": 0, \"explanation\": \"...\"}]"
-        
-        let requestBody = OllamaChatRequest(
-            model: ollamaModel,
-            messages: [OllamaMessage(role: "user", content: prompt)],
-            stream: false
-        )
-        
-        guard let url = URL(string: "http://\(ollamaHostIP):11434/api/chat") else {
+        guard isModelLoaded, let inferenceTask = llmInference else {
             self.isLoadingFailed = true
             self.isLoading = false
             return
         }
         
-        var request = URLRequest(url: url)
-        request.httpMethod = "POST"
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.timeoutInterval = 60.0
+        self.isLoading = true
+        self.isLoadingFailed = false
+        
+        let prompt = """
+        Generate exactly 2 trivia multiple-choice questions about '\(topic)'.
+        You must output ONLY a valid, single JSON array of objects. Do not write anything else, no introduction, no backticks, and no Markdown blocks.
+        
+        Strict JSON template format:
+        [
+          {
+            "question": "What is the name of the oldest remaining lighthouse in Hong Kong?",
+            "options": ["Cape D'Aguilar Lighthouse", "Green Island Lighthouse", "Waglan Lighthouse", "Tangpen Lighthouse"],
+            "correctIndex": 0,
+            "explanation": "Cape D'Aguilar Lighthouse is Hong Kong's oldest lighthouse, put into service in 1875."
+          }
+        ]
+        """
+        
+        Task.detached(priority: .userInitiated) { [prompt, inferenceTask] in
+            do {
+                let responseText = try inferenceTask.generateResponse(inputText: prompt)
+                
+                await MainActor.run {
+                    self.parseAndLoadQuestions(from: responseText)
+                }
+            } catch {
+                await MainActor.run {
+                    print("[MediaPipe GenAI] On-device inference error: \(error.localizedDescription)")
+                    self.errorMessage = error.localizedDescription
+                    self.isLoadingFailed = true
+                    self.isLoading = false
+                }
+            }
+        }
+    }
+    
+    private func parseAndLoadQuestions(from responseText: String) {
+        var cleanJSON = responseText.trimmingCharacters(in: .whitespacesAndNewlines)
+        
+        if let start = cleanJSON.firstIndex(of: "["),
+           let end = cleanJSON.lastIndex(of: "]") {
+            cleanJSON = String(cleanJSON[start...end])
+        } else {
+            self.errorMessage = "Response format was not a valid JSON array."
+            self.isLoadingFailed = true
+            self.isLoading = false
+            return
+        }
+        
+        guard let jsonData = cleanJSON.data(using: .utf8) else {
+            self.errorMessage = "Cannot encode model text to UTF-8."
+            self.isLoadingFailed = true
+            self.isLoading = false
+            return
+        }
         
         do {
-            request.httpBody = try JSONEncoder().encode(requestBody)
-            let (data, response) = try await URLSession.shared.data(for: request)
-            
-            guard let httpResponse = response as? HTTPURLResponse, httpResponse.statusCode == 200 else {
-                throw URLError(.badServerResponse)
-            }
-            
-            let decodedResponse = try JSONDecoder().decode(OllamaChatResponse.self, from: data)
-            var jsonString = decodedResponse.message.content
-            
-            if let start = jsonString.firstIndex(of: "["),
-               let end = jsonString.lastIndex(of: "]") {
-                jsonString = String(jsonString[start...end])
-            } else {
-                throw URLError(.cannotParseResponse)
-            }
-            
-            guard let jsonData = jsonString.data(using: .utf8) else {
-                throw URLError(.cannotDecodeContentData)
-            }
-            
             let generatedQuestions = try JSONDecoder().decode([QuizQuestion].self, from: jsonData)
             
             self.questions = generatedQuestions
@@ -106,9 +155,9 @@ class QuizViewModel: ObservableObject {
             self.isScoreSettled = false
             self.isLoading = false
             self.resetTurn()
-            
         } catch {
-            print("[Ollama Engine] Generation pipeline error caught: \(error.localizedDescription)")
+            print("[Parser] JSON parsing error: \(error)")
+            self.errorMessage = "Parsing Error: \(error.localizedDescription)"
             self.isLoadingFailed = true
             self.isLoading = false
         }
@@ -151,19 +200,33 @@ struct QuizView: View {
             Color(uiColor: .systemGroupedBackground).ignoresSafeArea()
             
             if viewModel.isLoading {
-                VStack {
+                VStack(spacing: 16) {
                     ProgressView()
-                    Text("AI is generating your custom quiz...")
+                        .scaleEffect(1.2)
+                    Text(!viewModel.isModelLoaded ? "Loading on-device Gemma engine..." : "On-Device AI is writing your quiz...")
                         .font(.headline)
+                        .foregroundColor(.secondary)
                         .padding(.top)
                 }
             } else if viewModel.isLoadingFailed {
-                VStack(spacing: 12) {
+                VStack(spacing: 16) {
                     Image(systemName: "exclamationmark.triangle.fill")
                         .font(.largeTitle)
-                        .foregroundColor(.yellow)
-                    Text("Failed to generate AI Questions.")
+                        .foregroundColor(.red)
+                    Text("AI Quiz Generation Failed")
                         .font(.headline)
+                    if let errorMsg = viewModel.errorMessage {
+                        Text(errorMsg)
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                            .multilineTextAlignment(.center)
+                            .padding(.horizontal, 24)
+                    }
+                    Button("Try Again") {
+                        Task { await viewModel.startDynamicGame(topic: dynamicTopic ?? "Hong Kong History") }
+                    }
+                    .foregroundColor(.green)
+                    .padding()
                 }
             } else if viewModel.isGameOver {
                 GameOverView(score: viewModel.score, totalMax: viewModel.questions.count * 100) {
@@ -260,8 +323,15 @@ struct QuizView: View {
         }
         .navigationTitle(dynamicTopic != nil ? "\(dynamicTopic!.capitalized) Challenge" : "Culture Challenge")
         .navigationBarTitleDisplayMode(.inline)
+        .onChange(of: viewModel.isModelLoaded) { _, loaded in
+            if loaded {
+                Task { await viewModel.startDynamicGame(topic: dynamicTopic ?? "Hong Kong History") }
+            }
+        }
         .onAppear {
-            Task { await viewModel.startDynamicGame(topic: dynamicTopic ?? "Hong Kong History") }
+            if viewModel.isModelLoaded {
+                Task { await viewModel.startDynamicGame(topic: dynamicTopic ?? "Hong Kong History") }
+            }
         }
     }
 }
