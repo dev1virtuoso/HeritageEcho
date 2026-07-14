@@ -5,7 +5,6 @@ import Vision
 import CoreLocation
 import Combine
 
-// MARK: - 地標資料模型
 struct HeritageLocation {
     let name: String
     let coordinate: CLLocationCoordinate2D
@@ -51,11 +50,15 @@ class ARCameraViewModel: NSObject, ObservableObject, CLLocationManagerDelegate {
     @Published var trackingError: String? = nil
     @Published var isContourLocked: Bool = false
     
+    @Published var isDeveloperMode: Bool = true
+    
     @Published var distanceToTower: CLLocationDistance = 1000.0
     @Published var isWithinGeofence: Bool = false
     
     @Published var selectedEraIndex: Int = 0
     @Published var timeBlendRatio: Float = 0.5
+    
+    let forceLockTrigger = PassthroughSubject<Void, Never>()
     
     private let locationManager = CLLocationManager()
     
@@ -84,17 +87,20 @@ class ARCameraViewModel: NSObject, ObservableObject, CLLocationManagerDelegate {
     }
     
     nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
-        guard let currentLocation = locations.last else { return }
-        
-        // 以尖沙咀鐘樓為主要地理圍欄目標
-        let towerLocation = CLLocation(
-            latitude: HeritageConstants.clockTower.coordinate.latitude,
-            longitude: HeritageConstants.clockTower.coordinate.longitude
-        )
-        
-        let distance = currentLocation.distance(from: towerLocation)
-        
-        DispatchQueue.main.async {
+        Task { @MainActor in
+            if self.isDeveloperMode {
+                self.distanceToTower = 25.0
+                self.isWithinGeofence = true
+                return
+            }
+            
+            guard let currentLocation = locations.last else { return }
+            let towerLocation = CLLocation(
+                latitude: HeritageConstants.clockTower.coordinate.latitude,
+                longitude: HeritageConstants.clockTower.coordinate.longitude
+            )
+            
+            let distance = currentLocation.distance(from: towerLocation)
             self.distanceToTower = distance
             self.isWithinGeofence = distance <= HeritageConstants.clockTower.activationRadius
         }
@@ -117,8 +123,27 @@ struct ARCameraView: View {
             ARViewContainer(viewModel: viewModel)
                 .ignoresSafeArea()
             
-            VStack(spacing: 16) {
-                statusBanner
+            VStack(spacing: 14) {
+                VStack(spacing: 8) {
+                    Toggle(isOn: $viewModel.isDeveloperMode) {
+                        HStack {
+                            Image(systemName: "ladybug.fill")
+                            Text("Developer Mode")
+                        }
+                        .font(.footnote)
+                        .foregroundColor(.amber)
+                    }
+                    .toggleStyle(SwitchToggleStyle(tint: .amber))
+                    .padding(.horizontal, 8)
+                    
+                    Divider().background(Color.white.opacity(0.2))
+                    
+                    statusBanner
+                }
+                .padding(12)
+                .background(Color.black.opacity(0.8))
+                .cornerRadius(16)
+                .padding(.horizontal)
                 
                 Spacer()
                 
@@ -132,12 +157,31 @@ struct ARCameraView: View {
                         .padding(.horizontal)
                 }
                 
+                if viewModel.isDeveloperMode && !viewModel.isContourLocked {
+                    Button(action: {
+                        viewModel.forceLockTrigger.send()
+                    }) {
+                        HStack {
+                            Image(systemName: "bolt.fill")
+                            Text("Force Lock 3D Model (Test)")
+                        }
+                        .font(.headline)
+                        .foregroundColor(.white)
+                        .padding()
+                        .frame(maxWidth: .infinity)
+                        .background(Color.orange)
+                        .cornerRadius(14)
+                        .shadow(radius: 6)
+                    }
+                    .padding(.horizontal, 16)
+                }
+                
                 if viewModel.isContourLocked {
                     controlPanel
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
             }
-            .padding(.bottom, 30)
+            .padding(.bottom, 24)
         }
         .onAppear {
             viewModel.checkSupport()
@@ -157,19 +201,15 @@ struct ARCameraView: View {
                 .font(.subheadline)
                 .bold()
                 .foregroundColor(.white)
+            Spacer()
         }
-        .padding(.vertical, 12)
-        .padding(.horizontal, 18)
-        .background(Color.black.opacity(0.75))
-        .cornerRadius(20)
-        .padding(.top, 10)
     }
     
     private var statusText: String {
         if viewModel.isContourLocked {
             return "Visual Locked: Tsim Sha Tsui Clock Tower"
         } else if viewModel.isWithinGeofence {
-            return "Within range! Align camera with the tower's silhouette"
+            return "Within range! Frame the silhouette to lock perspective."
         } else {
             return String(format: "%.0f meters away from Clock Tower", viewModel.distanceToTower)
         }
@@ -225,32 +265,16 @@ struct ARViewContainer: UIViewRepresentable {
         
         arView.environment.sceneUnderstanding.options.insert(.occlusion)
         
-        let configuration: ARConfiguration
-        if ARGeoTrackingConfiguration.isSupported && viewModel.isGeoTrackingSupported {
-            let geoConfig = ARGeoTrackingConfiguration()
-            geoConfig.environmentTexturing = .automatic
-            configuration = geoConfig
-            
-            for location in HeritageConstants.supportedLocations {
-                let geoAnchor = ARGeoAnchor(
-                    name: location.name,
-                    coordinate: location.coordinate,
-                    altitude: location.altitude
-                )
-                arView.session.add(anchor: geoAnchor)
-            }
-        } else {
-            let worldConfig = ARWorldTrackingConfiguration()
-            worldConfig.environmentTexturing = .automatic
-            configuration = worldConfig
-        }
+        let configuration = ARWorldTrackingConfiguration()
+        configuration.environmentTexturing = .automatic
         
         arView.session.run(configuration, options: [.resetTracking, .removeExistingAnchors])
+        context.coordinator.setupBinding()
+        
         return arView
     }
     
     func updateUIView(_ uiView: ARView, context: Context) {
-        context.coordinator.updateModelBlend(ratio: viewModel.timeBlendRatio)
     }
     
     func makeCoordinator() -> ARCoordinator {
@@ -264,83 +288,84 @@ class ARCoordinator: NSObject, ARSessionDelegate {
     
     private var anchoredModels: [String: AnchorEntity] = [:]
     private var isProcessingContour = false
+    private var cancellables = Set<AnyCancellable>()
     
-    private var clockTowerModel: Entity?
+    private var presentModel: Entity?
+    private var era1916Model: Entity?
+    private var era1930Model: Entity?
+    
     private var clockTowerAnchor: AnchorEntity?
     private let targetAspectRatio: Float = 4.5
     
     init(viewModel: ARCameraViewModel) {
         self.viewModel = viewModel
         super.init()
-        preloadClockTowerModel()
+        preloadAllEraModels()
     }
     
-    private func preloadClockTowerModel() {
+    func setupBinding() {
+        cancellables.removeAll()
+        
+        viewModel.forceLockTrigger
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] in
+                self?.executeDeveloperForceLock()
+            }
+            .store(in: &cancellables)
+            
+        viewModel.$selectedEraIndex
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                guard let self = self else { return }
+                self.updateModelBlend(ratio: self.viewModel.timeBlendRatio)
+            }
+            .store(in: &cancellables)
+            
+        viewModel.$timeBlendRatio
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] ratio in
+                self?.updateModelBlend(ratio: ratio)
+            }
+            .store(in: &cancellables)
+    }
+    
+    private func preloadAllEraModels() {
         Task {
             do {
-                self.clockTowerModel = try await Entity.load(named: "now.usdz")
+                self.presentModel = try await Entity.load(named: "now.usdz")
             } catch {
-                print("Failed to load now.usdz, using simulated fallback geometry.")
-                let mesh = MeshResource.generateBox(width: 5, height: 25, depth: 5)
-                var material = SimpleMaterial()
-                material.color = .init(tint: UIColor.orange.withAlphaComponent(0.6))
-                let fallbackEntity = ModelEntity(mesh: mesh, materials: [material])
-                self.clockTowerModel = fallbackEntity
+                print("Fallback: Creating structural box for now.usdz")
+                self.presentModel = createFallbackMesh(color: .systemBlue)
             }
+            
+            do {
+                self.era1916Model = try await Entity.load(named: "1916-1920.usdz")
+            } catch {
+                print("Fallback: Creating structural box for 1916-1920.usdz")
+                self.era1916Model = createFallbackMesh(color: .systemRed)
+            }
+            
+            do {
+                self.era1930Model = try await Entity.load(named: "1930-1940.glb")
+            } catch {
+                print("Fallback: Creating structural box for 1930-1940.glb")
+                self.era1930Model = createFallbackMesh(color: .systemGreen)
+            }
+            
+            self.updateModelBlend(ratio: self.viewModel.timeBlendRatio)
         }
     }
     
-    func session(_ session: ARSession, didAdd anchors: [ARAnchor]) {
-        guard let arView = self.arView else { return }
-        
-        for anchor in anchors {
-            guard let geoAnchor = anchor as? ARGeoAnchor,
-                  let anchorName = geoAnchor.name,
-                  let locationData = HeritageConstants.supportedLocations.first(where: { $0.name == anchorName }),
-                  anchoredModels[anchorName] == nil else { continue }
-            
-            let entity = createHistoricalOverlay(for: locationData)
-            let anchorEntity = AnchorEntity(anchor: geoAnchor)
-            anchorEntity.addChild(entity)
-            
-            arView.scene.addAnchor(anchorEntity)
-            anchoredModels[anchorName] = anchorEntity
-            
-            DispatchQueue.main.async {
-                self.viewModel.sessionStateText = "Found geographic coordinates for \(locationData.name)!"
-            }
-        }
+    private func createFallbackMesh(color: UIColor) -> ModelEntity {
+        let mesh = MeshResource.generateBox(width: 4, height: 25, depth: 4)
+        var material = SimpleMaterial()
+        material.color = .init(tint: color.withAlphaComponent(0.6))
+        return ModelEntity(mesh: mesh, materials: [material])
     }
     
     func session(_ session: ARSession, didUpdate frame: ARFrame) {
-        let geoTrackingStatus = frame.geoTrackingStatus
-        
-        DispatchQueue.main.async {
-            if self.viewModel.isContourLocked {
-                return
-            }
-            
-            if ARGeoTrackingConfiguration.isSupported {
-                switch geoTrackingStatus?.state {
-                case .notAvailable:
-                    self.viewModel.sessionStateText = "GPS localization unavailable. Try scanning surroundings."
-                case .initializing:
-                    self.viewModel.sessionStateText = "Initializing location mapping..."
-                case .localizing:
-                    self.viewModel.sessionStateText = "Localizing with high-precision GPS..."
-                case .localized:
-                    self.viewModel.sessionStateText = "Localized! Frame the silhouette to lock perspective."
-                @unknown default:
-                    self.viewModel.sessionStateText = "Scanning..."
-                }
-            } else {
-                self.viewModel.sessionStateText = "Align target silhouette to lock model perspective."
-            }
-        }
-        
-        let shouldProcessContours = (ARGeoTrackingConfiguration.isSupported ? (geoTrackingStatus?.state == .localized) : true)
-        
-        guard shouldProcessContours, !viewModel.isContourLocked, !isProcessingContour else { return }
+        let isReadyToDetect = viewModel.isWithinGeofence || viewModel.isDeveloperMode
+        guard isReadyToDetect, !viewModel.isContourLocked, !isProcessingContour else { return }
         isProcessingContour = true
         
         let pixelBuffer = frame.capturedImage
@@ -366,13 +391,16 @@ class ARCoordinator: NSObject, ARSessionDelegate {
         var bestContourPath: VNContour?
         var maxArea: Float = 0
         
+        let minRatio: Float = viewModel.isDeveloperMode ? 1.5 : (targetAspectRatio * 0.7)
+        let maxRatio: Float = viewModel.isDeveloperMode ? 6.0 : (targetAspectRatio * 1.5)
+        
         for contour in topLevelContours {
             let bbox = contour.normalizedPath.boundingBox
             let height = Float(bbox.height)
             let width = Float(bbox.width)
             let currentRatio = height / max(0.001, width)
             
-            if currentRatio > (targetAspectRatio * 0.7) && currentRatio < (targetAspectRatio * 1.5) {
+            if currentRatio > minRatio && currentRatio < maxRatio {
                 let area = Float(bbox.width * bbox.height)
                 if area > maxArea {
                     maxArea = area
@@ -404,12 +432,45 @@ class ARCoordinator: NSObject, ARSessionDelegate {
         }
     }
     
+    private func executeDeveloperForceLock() {
+        guard let arView = arView, let session = arView.session.currentFrame else { return }
+        
+        let screenCenter = CGPoint(x: 0.5, y: 0.5)
+        let raycastResults = arView.raycast(from: screenCenter, allowing: .estimatedPlane, alignment: .any)
+        
+        let translation: SIMD3<Float>
+        let rotation: simd_quatf
+        
+        if let hitResult = raycastResults.first {
+            translation = SIMD3<Float>(
+                hitResult.worldTransform.columns.3.x,
+                hitResult.worldTransform.columns.3.y,
+                hitResult.worldTransform.columns.3.z
+            )
+        } else {
+            let cameraTransform = session.camera.transform
+            let cameraForward = -SIMD3<Float>(cameraTransform.columns.2.x, cameraTransform.columns.2.y, cameraTransform.columns.2.z)
+            let cameraLeft = SIMD3<Float>(cameraTransform.columns.3.x, cameraTransform.columns.3.y, cameraTransform.columns.3.z)
+            translation = cameraLeft + (cameraForward * 2.5)
+        }
+        
+        let cameraPos = session.camera.transform.columns.3
+        let direction = normalize(SIMD3<Float>(cameraPos.x, translation.y, cameraPos.z) - translation)
+        rotation = simd_quaternion(SIMD3<Float>(0, 0, -1), direction)
+        
+        alignAndLockModel(at: translation, rotation: rotation)
+    }
+    
     private func alignAndLockModel(at position: SIMD3<Float>, rotation: simd_quatf) {
-        guard let arView = arView, let model = clockTowerModel else { return }
+        guard let arView = arView else { return }
         
         if clockTowerAnchor == nil {
             let anchor = AnchorEntity(world: .zero)
-            anchor.addChild(model)
+            
+            if let pm = presentModel { anchor.addChild(pm) }
+            if let e1 = era1916Model { anchor.addChild(e1) }
+            if let e2 = era1930Model { anchor.addChild(e2) }
+            
             arView.scene.addAnchor(anchor)
             self.clockTowerAnchor = anchor
             
@@ -417,25 +478,55 @@ class ARCoordinator: NSObject, ARSessionDelegate {
             self.viewModel.sessionStateText = "Visual locked: Tsim Sha Tsui Clock Tower!"
         }
         
-        clockTowerModel?.position = mix(clockTowerModel?.position ?? position, position, t: 0.1)
-        clockTowerModel?.orientation = simd_slerp(clockTowerModel?.orientation ?? rotation, rotation, 0.1)
+        if let anchor = clockTowerAnchor {
+            anchor.position = mix(anchor.position, position, t: 0.15)
+            anchor.orientation = simd_slerp(anchor.orientation, rotation, 0.15)
+        }
+        
+        updateModelBlend(ratio: viewModel.timeBlendRatio)
     }
     
     func updateModelBlend(ratio: Float) {
-        guard let model = clockTowerModel else { return }
+        let presentOpacity = ratio
+        let historicalOpacity = 1.0 - ratio
         
-        var material = SimpleMaterial()
-        material.color = .init(tint: UIColor.white.withAlphaComponent(CGFloat(ratio)))
+        applyOpacity(presentOpacity, to: presentModel)
         
-        applyMaterial(material, to: model)
+        if viewModel.selectedEraIndex == 0 {
+            applyOpacity(historicalOpacity, to: era1916Model)
+            applyOpacity(0.0, to: era1930Model)
+        } else {
+            applyOpacity(0.0, to: era1916Model)
+            applyOpacity(historicalOpacity, to: era1916Model)
+        }
     }
     
-    private func applyMaterial(_ material: SimpleMaterial, to entity: Entity) {
+    private func applyOpacity(_ opacity: Float, to entity: Entity?) {
+        guard let entity = entity else { return }
+        
+        entity.isEnabled = opacity > 0.001
+        modifyMaterials(for: entity, opacity: opacity)
+    }
+    
+    private func modifyMaterials(for entity: Entity, opacity: Float) {
         if let modelEntity = entity as? ModelEntity {
-            modelEntity.model?.materials = [material]
+            let updatedMaterials = modelEntity.model?.materials.map { mat -> RealityKit.Material in
+                if var simpleMat = mat as? SimpleMaterial {
+                    let currentColor = simpleMat.color.tint
+                    simpleMat.color = .init(tint: currentColor.withAlphaComponent(CGFloat(opacity)))
+                    return simpleMat
+                } else if var unlitMat = mat as? UnlitMaterial {
+                    let currentColor = unlitMat.color.tint
+                    unlitMat.color = .init(tint: currentColor.withAlphaComponent(CGFloat(opacity)))
+                    return unlitMat
+                }
+                return mat
+            } ?? []
+            modelEntity.model?.materials = updatedMaterials
         }
+        
         for child in entity.children {
-            applyMaterial(material, to: child)
+            modifyMaterials(for: child, opacity: opacity)
         }
     }
     
@@ -461,16 +552,8 @@ class ARCoordinator: NSObject, ARSessionDelegate {
     }
 }
 
-private func findARView(in view: UIView) -> ARView? {
-    if let arView = view as? ARView {
-        return arView
-    }
-    for subview in view.subviews {
-        if let found = findARView(in: subview) {
-            return found
-        }
-    }
-    return nil
+extension Color {
+    static let amber = Color(red: 1.0, green: 0.75, blue: 0.0)
 }
 
 #Preview {

@@ -108,7 +108,7 @@ struct HeritageEchoHomeView: View {
                         if isDevModeActive {
                             HStack {
                                 Image(systemName: "hammer.fill")
-                                Text("Developer Mode Active: All locations unlocked for App Review.")
+                                Text("Developer Mode Active: All locations unlocked.")
                                     .font(.caption)
                                     .bold()
                                 Spacer()
