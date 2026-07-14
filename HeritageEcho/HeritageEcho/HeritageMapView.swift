@@ -3,15 +3,15 @@ import MapKit
 import CoreLocation
 
 struct GeoJSONCollection: Decodable {
-    let type: String
+    let type: String?
     let name: String
-    let features: [HeritageFeature]
+    let features: [HeritageFeature]?
 }
 
 struct HeritageFeature: Decodable, Identifiable {
     var id = UUID()
-    let type: String
-    let geometry: GeometryData
+    let type: String?
+    let geometry: GeometryData?
     let properties: MonumentProperties
     
     enum CodingKeys: String, CodingKey {
@@ -20,7 +20,7 @@ struct HeritageFeature: Decodable, Identifiable {
 }
 
 struct GeometryData: Decodable {
-    let type: String
+    let type: String?
     
     var centerCoordinate: CLLocationCoordinate2D {
         return parsedCoordinate ?? CLLocationCoordinate2D(latitude: 0, longitude: 0)
@@ -34,16 +34,18 @@ struct GeometryData: Decodable {
     
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        self.type = try container.decode(String.self, forKey: .type)
+        self.type = try container.decodeIfPresent(String.self, forKey: .type)
+        
+        guard let type = type else { return }
         
         if type == "Point" {
-            let pointCoords = try container.decode([Double].self, forKey: .coordinates)
-            if pointCoords.count >= 2 {
+            if let pointCoords = try container.decodeIfPresent([Double].self, forKey: .coordinates),
+               pointCoords.count >= 2 {
                 self.parsedCoordinate = CLLocationCoordinate2D(latitude: pointCoords[1], longitude: pointCoords[0])
             }
         } else if type == "Polygon" {
-            let polygonCoords = try container.decode([[[Double]]].self, forKey: .coordinates)
-            if let points = polygonCoords.first, !points.isEmpty {
+            if let polygonCoords = try container.decodeIfPresent([[[Double]]].self, forKey: .coordinates),
+               let points = polygonCoords.first, !points.isEmpty {
                 var totalLatitude: Double = 0
                 var totalLongitude: Double = 0
                 
@@ -62,16 +64,16 @@ struct GeometryData: Decodable {
 }
 
 struct MonumentProperties: Decodable {
-    let fileRef: String
-    let name: String
-    let nameTC: String
-    let address: String
-    let addressTC: String
-    let district: String
-    let districtTC: String
-    let decYear: Int
-    let detailURL: String
-    let imageURL: String
+    let fileRef: String?
+    let name: String // Keeping non-nullable as requested
+    let nameTC: String?
+    let address: String?
+    let addressTC: String?
+    let district: String?
+    let districtTC: String?
+    let decYear: Int?
+    let detailURL: String?
+    let imageURL: String?
     
     enum CodingKeys: String, CodingKey {
         case fileRef = "FILE_REF"
@@ -101,7 +103,7 @@ class GeoJSONParser {
         do {
             let data = try Data(contentsOf: fileURL)
             let collection = try JSONDecoder().decode(GeoJSONCollection.self, from: data)
-            return collection.features
+            return collection.features ?? []
         } catch {
             print("GeoJSON Parsing Failed: \(error)")
             return []
@@ -125,7 +127,7 @@ struct HeritageMapView: View {
     var body: some View {
         Map(position: $position) {
             ForEach(monuments) { monument in
-                Annotation(monument.properties.name, coordinate: monument.geometry.centerCoordinate) {
+                Annotation(monument.properties.name, coordinate: monument.geometry?.centerCoordinate ?? CLLocationCoordinate2D(latitude: 0, longitude: 0)) {
                     Button {
                         selectedMonument = monument
                     } label: {
@@ -164,10 +166,10 @@ struct HeritageMapView: View {
     private func loadInitialData() {
         self.monuments = GeoJSONParser.loadMonuments(fromFileName: geoJSONFileName)
         
-        // Auto-focus camera on the first available record
-        if let firstMonument = monuments.first {
+        // Auto-focus camera on the first available record with geometry
+        if let firstMonument = monuments.first(where: { $0.geometry != nil }) {
             let region = MKCoordinateRegion(
-                center: firstMonument.geometry.centerCoordinate,
+                center: firstMonument.geometry!.centerCoordinate,
                 span: MKCoordinateSpan(latitudeDelta: 0.03, longitudeDelta: 0.03)
             )
             self.position = .region(region)
@@ -182,7 +184,8 @@ struct MonumentDetailSheet: View {
     var body: some View {
         NavigationStack {
             List {
-                if let imageUrl = URL(string: monument.properties.imageURL) {
+                if let imageURLString = monument.properties.imageURL,
+                   let imageUrl = URL(string: imageURLString) {
                     Section {
                         AsyncImage(url: imageUrl) { phase in
                             switch phase {
@@ -208,25 +211,42 @@ struct MonumentDetailSheet: View {
                 Section(header: Text("Heritage Name")) {
                     Text(monument.properties.name)
                         .font(.headline)
-                    Text(monument.properties.nameTC)
-                        .font(.subheadline)
-                        .foregroundColor(.secondary)
+                    if let nameTC = monument.properties.nameTC {
+                        Text(nameTC)
+                            .font(.subheadline)
+                            .foregroundColor(.secondary)
+                    }
                 }
                 
-                Section(header: Text("Location")) {
-                    Text(monument.properties.address)
-                    Text(monument.properties.addressTC)
-                        .foregroundColor(.secondary)
-                    Text("District: \(monument.properties.district)")
+                if monument.properties.address != nil || monument.properties.addressTC != nil || monument.properties.district != nil {
+                    Section(header: Text("Location")) {
+                        if let address = monument.properties.address {
+                            Text(address)
+                        }
+                        if let addressTC = monument.properties.addressTC {
+                            Text(addressTC)
+                                .foregroundColor(.secondary)
+                        }
+                        if let district = monument.properties.district {
+                            Text("District: \(district)")
+                        }
+                    }
                 }
                 
-                Section(header: Text("Historical Reference")) {
-                    Text("Declaration Year: \(String(monument.properties.decYear))")
-                    Text("File Reference: \(monument.properties.fileRef)")
+                if monument.properties.decYear != nil || monument.properties.fileRef != nil {
+                    Section(header: Text("Historical Reference")) {
+                        if let decYear = monument.properties.decYear {
+                            Text("Declaration Year: \(decYear)")
+                        }
+                        if let fileRef = monument.properties.fileRef {
+                            Text("File Reference: \(fileRef)")
+                        }
+                    }
                 }
                 
-                Section(header: Text("External Links")) {
-                    if let url = URL(string: monument.properties.detailURL) {
+                if let detailURLString = monument.properties.detailURL,
+                   let url = URL(string: detailURLString) {
+                    Section(header: Text("External Links")) {
                         Link(destination: url) {
                             HStack {
                                 Text("Antiquities and Monuments Office Page")
