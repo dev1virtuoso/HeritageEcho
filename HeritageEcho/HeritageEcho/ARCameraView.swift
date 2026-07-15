@@ -50,7 +50,7 @@ class ARCameraViewModel: NSObject, ObservableObject, CLLocationManagerDelegate {
     @Published var trackingError: String? = nil
     @Published var isContourLocked: Bool = false
     
-    @Published var isDeveloperMode: Bool = true
+    @Published var isDeveloperMode: Bool = false
     
     @Published var distanceToTower: CLLocationDistance = 1000.0
     @Published var isWithinGeofence: Bool = false
@@ -68,7 +68,7 @@ class ARCameraViewModel: NSObject, ObservableObject, CLLocationManagerDelegate {
     
     func checkSupport() {
         AVCaptureDevice.requestAccess(for: .video) { granted in
-            DispatchQueue.main.async {
+            Task { @MainActor in
                 if !granted {
                     self.trackingError = "Camera permission is permanently required for AR."
                     self.isGeoTrackingSupported = false
@@ -107,7 +107,7 @@ class ARCameraViewModel: NSObject, ObservableObject, CLLocationManagerDelegate {
     }
     
     nonisolated func locationManager(_ manager: CLLocationManager, didChangeAuthorization status: CLAuthorizationStatus) {
-        DispatchQueue.main.async {
+        Task { @MainActor in
             if status == .denied || status == .restricted {
                 self.trackingError = "Location permission is required for accurate AR placement."
             }
@@ -155,6 +155,7 @@ struct ARCameraView: View {
                         .background(Color.red.opacity(0.85))
                         .cornerRadius(12)
                         .padding(.horizontal)
+                        .transition(.opacity)
                 }
                 
                 if viewModel.isDeveloperMode && !viewModel.isContourLocked {
@@ -182,6 +183,7 @@ struct ARCameraView: View {
                 }
             }
             .padding(.bottom, 24)
+            .animation(.easeInOut, value: viewModel.isContourLocked)
         }
         .onAppear {
             viewModel.checkSupport()
@@ -267,6 +269,7 @@ struct ARViewContainer: UIViewRepresentable {
         
         let configuration = ARWorldTrackingConfiguration()
         configuration.environmentTexturing = .automatic
+        configuration.planeDetection = [.horizontal, .vertical]
         
         arView.session.run(configuration, options: [.resetTracking, .removeExistingAnchors])
         context.coordinator.setupBinding()
@@ -274,8 +277,7 @@ struct ARViewContainer: UIViewRepresentable {
         return arView
     }
     
-    func updateUIView(_ uiView: ARView, context: Context) {
-    }
+    func updateUIView(_ uiView: ARView, context: Context) {}
     
     func makeCoordinator() -> ARCoordinator {
         ARCoordinator(viewModel: viewModel)
@@ -286,8 +288,11 @@ class ARCoordinator: NSObject, ARSessionDelegate {
     let viewModel: ARCameraViewModel
     weak var arView: ARView?
     
-    private var anchoredModels: [String: AnchorEntity] = [:]
+    private let visionQueue = DispatchQueue(label: "com.heritage.visionQueue", qos: .userInteractive)
     private var isProcessingContour = false
+    private var lastVisionProcessTime: TimeInterval = 0
+    private let visionProcessingInterval: TimeInterval = 0.1
+    
     private var cancellables = Set<AnyCancellable>()
     
     private var presentModel: Entity?
@@ -334,25 +339,24 @@ class ARCoordinator: NSObject, ARSessionDelegate {
             do {
                 self.presentModel = try await Entity.load(named: "now.usdz")
             } catch {
-                print("Fallback: Creating structural box for now.usdz")
                 self.presentModel = createFallbackMesh(color: .systemBlue)
             }
             
             do {
                 self.era1916Model = try await Entity.load(named: "1916-1920.usdz")
             } catch {
-                print("Fallback: Creating structural box for 1916-1920.usdz")
                 self.era1916Model = createFallbackMesh(color: .systemRed)
             }
             
             do {
                 self.era1930Model = try await Entity.load(named: "1930-1940.glb")
             } catch {
-                print("Fallback: Creating structural box for 1930-1940.glb")
                 self.era1930Model = createFallbackMesh(color: .systemGreen)
             }
             
-            self.updateModelBlend(ratio: self.viewModel.timeBlendRatio)
+            await MainActor.run {
+                self.updateModelBlend(ratio: self.viewModel.timeBlendRatio)
+            }
         }
     }
     
@@ -365,34 +369,52 @@ class ARCoordinator: NSObject, ARSessionDelegate {
     
     func session(_ session: ARSession, didUpdate frame: ARFrame) {
         let isReadyToDetect = viewModel.isWithinGeofence || viewModel.isDeveloperMode
-        guard isReadyToDetect, !viewModel.isContourLocked, !isProcessingContour else { return }
+        guard isReadyToDetect, !viewModel.isContourLocked else { return }
+        
+        let currentTime = CACurrentMediaTime()
+        guard currentTime - lastVisionProcessTime >= visionProcessingInterval else { return }
+        guard !isProcessingContour else { return }
+        
         isProcessingContour = true
+        lastVisionProcessTime = currentTime
         
         let pixelBuffer = frame.capturedImage
+        let cameraTransform = frame.camera.transform
+        
+        visionQueue.async { [weak self] in
+            self?.performContourRequest(on: pixelBuffer, cameraTransform: cameraTransform)
+        }
+    }
+    
+    private func performContourRequest(on pixelBuffer: CVPixelBuffer, cameraTransform: simd_float4x4) {
+        defer { isProcessingContour = false }
+        
         let contourRequest = VNDetectContoursRequest { [weak self] request, error in
-            defer { self?.isProcessingContour = false }
-            guard let results = request.results as? [VNContoursObservation] else { return }
-            self?.analyzeContours(results, inFrame: frame)
+            guard let self = self, let results = request.results as? [VNContoursObservation] else { return }
+            self.analyzeContours(results, cameraTransform: cameraTransform)
         }
         
         contourRequest.contrastPivot = NSNumber(value: 0.5)
         contourRequest.detectsDarkOnLight = false
         
         let handler = VNImageRequestHandler(cvPixelBuffer: pixelBuffer, orientation: .right, options: [:])
-        DispatchQueue.global(qos: .userInteractive).async {
-            try? handler.perform([contourRequest])
+        do {
+            try handler.perform([contourRequest])
+        } catch {
+            print("Vision request failed: \(error.localizedDescription)")
         }
     }
     
-    private func analyzeContours(_ observations: [VNContoursObservation], inFrame frame: ARFrame) {
+    private func analyzeContours(_ observations: [VNContoursObservation], cameraTransform: simd_float4x4) {
         guard let arView = arView, let firstObservation = observations.first else { return }
         let topLevelContours = firstObservation.topLevelContours
         
         var bestContourPath: VNContour?
         var maxArea: Float = 0
         
-        let minRatio: Float = viewModel.isDeveloperMode ? 1.5 : (targetAspectRatio * 0.7)
-        let maxRatio: Float = viewModel.isDeveloperMode ? 6.0 : (targetAspectRatio * 1.5)
+        let isDev = DispatchQueue.main.sync { viewModel.isDeveloperMode }
+        let minRatio: Float = isDev ? 1.5 : (targetAspectRatio * 0.7)
+        let maxRatio: Float = isDev ? 6.0 : (targetAspectRatio * 1.5)
         
         for contour in topLevelContours {
             let bbox = contour.normalizedPath.boundingBox
@@ -413,23 +435,29 @@ class ARCoordinator: NSObject, ARSessionDelegate {
             let bbox = targetContour.normalizedPath.boundingBox
             let screenCenter = CGPoint(x: bbox.midX, y: 1.0 - bbox.midY)
             
-            let raycastResults = arView.raycast(from: screenCenter, allowing: .estimatedPlane, alignment: .vertical)
-            guard let hitResult = raycastResults.first else { return }
-            
-            let translation = SIMD3<Float>(
-                hitResult.worldTransform.columns.3.x,
-                hitResult.worldTransform.columns.3.y,
-                hitResult.worldTransform.columns.3.z
-            )
-            
-            let cameraPos = frame.camera.transform.columns.3
-            let direction = normalize(SIMD3<Float>(cameraPos.x, translation.y, cameraPos.z) - translation)
-            let rotation = simd_quaternion(SIMD3<Float>(0, 0, -1), direction)
-            
             DispatchQueue.main.async { [weak self] in
-                self?.alignAndLockModel(at: translation, rotation: rotation)
+                self?.performRaycastAndLock(screenCenter: screenCenter, cameraTransform: cameraTransform)
             }
         }
+    }
+    
+    private func performRaycastAndLock(screenCenter: CGPoint, cameraTransform: simd_float4x4) {
+        guard let arView = arView else { return }
+        
+        let raycastResults = arView.raycast(from: screenCenter, allowing: .estimatedPlane, alignment: .vertical)
+        guard let hitResult = raycastResults.first else { return }
+        
+        let translation = SIMD3<Float>(
+            hitResult.worldTransform.columns.3.x,
+            hitResult.worldTransform.columns.3.y,
+            hitResult.worldTransform.columns.3.z
+        )
+        
+        let cameraPos = cameraTransform.columns.3
+        let direction = normalize(SIMD3<Float>(cameraPos.x, translation.y, cameraPos.z) - translation)
+        let rotation = simd_quaternion(SIMD3<Float>(0, 0, -1), direction)
+        
+        alignAndLockModel(at: translation, rotation: rotation)
     }
     
     private func executeDeveloperForceLock() {
@@ -503,7 +531,6 @@ class ARCoordinator: NSObject, ARSessionDelegate {
     
     private func applyOpacity(_ opacity: Float, to entity: Entity?) {
         guard let entity = entity else { return }
-        
         entity.isEnabled = opacity > 0.001
         modifyMaterials(for: entity, opacity: opacity)
     }
@@ -531,24 +558,9 @@ class ARCoordinator: NSObject, ARSessionDelegate {
     }
     
     func session(_ session: ARSession, didFailWithError error: Error) {
-        DispatchQueue.main.async {
+        Task { @MainActor in
             self.viewModel.trackingError = "AR Session Failed: \(error.localizedDescription)"
         }
-    }
-    
-    private func createHistoricalOverlay(for location: HeritageLocation) -> ModelEntity {
-        let mesh = MeshResource.generatePlane(width: location.physicalWidth, depth: location.physicalHeight)
-        var material = UnlitMaterial()
-        
-        if let texture = try? TextureResource.load(named: location.historicalImageName) {
-            material.color = .init(tint: .white, texture: .init(texture))
-        } else {
-            material.color = .init(tint: UIColor.systemBrown.withAlphaComponent(0.8))
-        }
-        
-        let entity = ModelEntity(mesh: mesh, materials: [material])
-        entity.components.set(BillboardComponent())
-        return entity
     }
 }
 

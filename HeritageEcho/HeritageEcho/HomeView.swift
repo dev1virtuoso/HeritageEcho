@@ -17,39 +17,30 @@ struct CulturalLocation: Identifiable {
 
 struct HeritageEchoHomeView: View {
     @AppStorage("userPoints") private var userPoints: Int = 350
-    @AppStorage("nextRewardPoints") private var nextRewardPoints: Int = 500
     @AppStorage("userName") private var userName: String = "Carson Wu"
     @AppStorage("isDevModeActive") private var isDevModeActive: Bool = false
+    @AppStorage("isAudioGuideEnabled") private var isAudioGuideEnabled: Bool = false
     @AppStorage("unlockedLocationsData") private var unlockedLocationsData: String = "Tutorial: The Echo Artifact"
     
-    @State private var devModeTapCount: Int = 0
-    
     @State private var locations: [CulturalLocation] = [
-        CulturalLocation(
-            name: "Tutorial: The Echo Artifact",
-            hint: "Learn how to use your AR scanner.",
-            icon: "sparkles",
-            isUnlocked: true,
-            unlockRequirement: "Available anywhere."
-        ),
-        CulturalLocation(
-            name: "Tsim Sha Tsui Clock Tower",
-            hint: "Find the red brick tower by the harbor where the old trains used to stop.",
-            icon: "clock.fill",
-            isUnlocked: false,
-            unlockRequirement: "Travel within 50m of the Star Ferry Pier and scan the heritage plaque."
-        ),
-        CulturalLocation(
-            name: "The Peak Tower",
-            hint: "Look for the unique bowl-shaped building at the highest point of Hong Kong Island.",
-            icon: "mountain.2.fill",
-            isUnlocked: false,
-            unlockRequirement: "Travel to Victoria Peak and scan the entrance archway."
-        )
+        CulturalLocation(name: "Tutorial: The Echo Artifact", hint: "Learn how to use your AR scanner.", icon: "sparkles", isUnlocked: true, unlockRequirement: "Available anywhere."),
+        CulturalLocation(name: "Tsim Sha Tsui Clock Tower", hint: "Find the red brick tower by the harbor where the old trains used to stop.", icon: "clock.fill", isUnlocked: false, unlockRequirement: "Travel within 50m of the Star Ferry Pier and scan the heritage plaque."),
+        CulturalLocation(name: "The Peak Tower", hint: "Look for the unique bowl-shaped building at the highest point of Hong Kong Island.", icon: "mountain.2.fill", isUnlocked: false, unlockRequirement: "Travel to Victoria Peak and scan the entrance archway.")
     ]
     
     @State private var selectedLockedLocation: CulturalLocation?
     private let synthesizer = AVSpeechSynthesizer()
+    
+    private var stageProgress: (stage: Int, currentTarget: Int) {
+        var target: Double = 500.0
+        for stage in 1...9 {
+            if Double(userPoints) < target {
+                return (stage, Int(target))
+            }
+            target *= 1.3
+        }
+        return (10, Int(target))
+    }
     
     var body: some View {
         NavigationStack {
@@ -68,10 +59,9 @@ struct HeritageEchoHomeView: View {
                                 Text(userName)
                                     .font(.title2)
                                     .bold()
-                                    .onTapGesture {
-                                        handleDevModeTap()
-                                    }
                             }
+                            .accessibilityElement(children: .combine)
+                            .accessibilityLabel("Welcome back, \(userName)")
                             
                             Spacer()
                             
@@ -87,21 +77,25 @@ struct HeritageEchoHomeView: View {
                                 .foregroundColor(.orange)
                                 .cornerRadius(20)
                             }
+                            .accessibilityLabel("QR Scanner and Rewards, Current Points: \(userPoints)")
                         }
                         .padding(.horizontal)
                         
+                        // Dynamic Progress Bar
+                        let currentStage = stageProgress
                         VStack(alignment: .leading, spacing: 6) {
                             HStack {
-                                Text("Progress to next Cultural Badge")
+                                Text("Stage \(currentStage.stage) Progress")
                                     .font(.caption)
                                     .foregroundColor(.secondary)
                                 Spacer()
-                                Text("\(userPoints) / \(nextRewardPoints)")
+                                Text("\(userPoints) / \(currentStage.currentTarget)")
                                     .font(.caption)
                                     .bold()
                             }
-                            ProgressView(value: Double(userPoints), total: Double(nextRewardPoints))
+                            ProgressView(value: Double(userPoints), total: Double(currentStage.currentTarget))
                                 .tint(.orange)
+                                .accessibilityValue("\(userPoints) out of \(currentStage.currentTarget) points for Stage \(currentStage.stage)")
                         }
                         .padding(.horizontal)
 
@@ -125,7 +119,6 @@ struct HeritageEchoHomeView: View {
                                 RoundedRectangle(cornerRadius: 20)
                                     .fill(LinearGradient(gradient: Gradient(colors: [Color.brown.opacity(0.8), Color.black.opacity(0.9)]), startPoint: .top, endPoint: .bottom))
                                     .frame(height: 140)
-                                
                                 VStack(alignment: .leading, spacing: 8) {
                                     HStack {
                                         Image(systemName: "arkit")
@@ -144,6 +137,7 @@ struct HeritageEchoHomeView: View {
                             }
                         }
                         .padding(.horizontal)
+                        .accessibilityLabel("Open AR Scanner to unlock new missions")
                         
                         VStack(alignment: .leading, spacing: 16) {
                             Text("Mission Board")
@@ -179,12 +173,12 @@ struct HeritageEchoHomeView: View {
                             }
                             .padding(.horizontal)
                         }
-                        
+
                         Button(action: speakWelcomeMessage) {
                             HStack {
                                 Image(systemName: "waveform.circle.fill")
                                     .font(.title2)
-                                Text("Audio Guide for Home Screen")
+                                Text("Replay Audio Guide")
                                     .bold()
                                 Spacer()
                             }
@@ -196,7 +190,7 @@ struct HeritageEchoHomeView: View {
                         }
                         .padding(.horizontal)
                         .padding(.top, 8)
-                        .accessibilityLabel("Audio Guide Button. Double tap to hear an audio overview of the main features.")
+                        .accessibilityLabel("Replay Audio Guide Overview")
                         
                     }
                     .padding(.vertical)
@@ -204,21 +198,25 @@ struct HeritageEchoHomeView: View {
             }
             .navigationTitle("HeritageEcho")
             .navigationBarTitleDisplayMode(.large)
+            .toolbar {
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    NavigationLink(destination: SettingView()) {
+                        Image(systemName: "gearshape.fill")
+                            .foregroundColor(.primary)
+                            .accessibilityLabel("Settings")
+                    }
+                }
+            }
             .sheet(item: $selectedLockedLocation) { location in
                 LockedLocationSheet(location: location)
             }
-        }
-    }
-    
-    private func handleDevModeTap() {
-        devModeTapCount += 1
-        if devModeTapCount >= 5 {
-            withAnimation {
-                isDevModeActive.toggle()
+            .onAppear {
+                if isAudioGuideEnabled {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+                        speakWelcomeMessage()
+                    }
+                }
             }
-            devModeTapCount = 0
-            let generator = UINotificationFeedbackGenerator()
-            generator.notificationOccurred(.success)
         }
     }
     
@@ -230,9 +228,11 @@ struct HeritageEchoHomeView: View {
             print("Audio Session configuration failed: \(error.localizedDescription)")
         }
         
-        let text = "Welcome to the Heritage Echo Mission Board. Tap 'Open AR Scanner' to scan landmarks in the real world. Unlocked locations will appear here, giving you access to historical maps, AI tutoring, and cultural quizzes."
+        let currentStage = stageProgress
+        let text = "Welcome to the Heritage Echo Mission Board, \(userName). You currently have \(userPoints) points. Your goal for Stage \(currentStage.stage) is \(currentStage.currentTarget) points. Tap 'Open AR Scanner' to scan landmarks in the real world."
+        
         let utterance = AVSpeechUtterance(string: text)
-        utterance.voice = AVSpeechSynthesisVoice(language: "en-HK") ?? AVSpeechSynthesisVoice(language: "en-US")
+        utterance.voice = AVSpeechSynthesisVoice(language: "en-US")
         utterance.rate = 0.5
         
         if synthesizer.isSpeaking {

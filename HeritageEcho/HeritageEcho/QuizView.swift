@@ -92,17 +92,17 @@ class QuizViewModel: ObservableObject {
         self.isLoading = true
         self.isLoadingFailed = false
         
+        // Shortened, highly direct prompt works best for smaller models
         let prompt = """
-        Generate exactly 2 trivia multiple-choice questions about '\(topic)'.
-        You must output ONLY a valid, single JSON array of objects. Do not write anything else, no introduction, no backticks, and no Markdown blocks.
+        Write exactly 2 multiple-choice trivia questions about '\(topic)'.
+        Respond ONLY with a valid JSON array. Do not use markdown blocks, backticks, or any conversational text.
         
-        Strict JSON template format:
         [
           {
-            "question": "What is the name of the oldest remaining lighthouse in Hong Kong?",
-            "options": ["Cape D'Aguilar Lighthouse", "Green Island Lighthouse", "Waglan Lighthouse", "Tangpen Lighthouse"],
+            "question": "Sample Question?",
+            "options": ["A", "B", "C", "D"],
             "correctIndex": 0,
-            "explanation": "Cape D'Aguilar Lighthouse is Hong Kong's oldest lighthouse, put into service in 1875."
+            "explanation": "Sample explanation."
           }
         ]
         """
@@ -126,7 +126,10 @@ class QuizViewModel: ObservableObject {
     }
     
     private func parseAndLoadQuestions(from responseText: String) {
-        var cleanJSON = responseText.trimmingCharacters(in: .whitespacesAndNewlines)
+        var cleanJSON = responseText
+            .replacingOccurrences(of: "```json", with: "")
+            .replacingOccurrences(of: "```", with: "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
         
         if let start = cleanJSON.firstIndex(of: "["),
            let end = cleanJSON.lastIndex(of: "]") {
@@ -157,7 +160,7 @@ class QuizViewModel: ObservableObject {
             self.resetTurn()
         } catch {
             print("[Parser] JSON parsing error: \(error)")
-            self.errorMessage = "Parsing Error: \(error.localizedDescription)"
+            self.errorMessage = "Parsing Error: \(error.localizedDescription)\nOutput snippet: \(cleanJSON.prefix(50))..."
             self.isLoadingFailed = true
             self.isLoading = false
         }
