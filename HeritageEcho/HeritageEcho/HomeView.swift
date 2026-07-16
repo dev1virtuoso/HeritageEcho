@@ -273,24 +273,13 @@ struct LocationDetailView: View {
                         HomeMenuCard(icon: "brain.head.profile", title: appLanguage.localizedString(for: "loc.tutorTitle"), description: appLanguage.localizedString(for: "loc.tutorDesc"), color: .purple)
                     }
 
-                    if appLanguage == .english {
-                        NavigationLink(destination: QuizView(userPoints: $userPoints, dynamicTopic: location.name(for: appLanguage))) {
-                            HomeMenuCard(icon: "gamecontroller.fill", title: appLanguage.localizedString(for: "loc.quizTitle"), description: appLanguage.localizedString(for: "loc.quizDesc"), color: .green)
-                        }
-                    } else {
+                    NavigationLink(destination: QuizView(userPoints: $userPoints, dynamicTopic: location.name(for: appLanguage))) {
                         HomeMenuCard(
-                            icon: "lock.fill",
-                            title: appLanguage == .cantonese ? "問答遊戲 (只限英文)" : "Quiz (English Only)",
-                            description: appLanguage == .cantonese ? "請於「設定」中將語言切換為 English 以解鎖此功能。" : "Please switch the App Language to English in settings to unlock.",
-                            color: .gray
+                            icon: "gamecontroller.fill",
+                            title: appLanguage.localizedString(for: "loc.quizTitle"),
+                            description: appLanguage.localizedString(for: "loc.quizDesc"),
+                            color: .green
                         )
-                        .opacity(0.6)
-                        .onTapGesture {
-                            let generator = UINotificationFeedbackGenerator()
-                            generator.notificationOccurred(.warning)
-
-                            showLanguageAlert = true
-                        }
                     }
                 }
                 .padding(.horizontal)
@@ -298,16 +287,6 @@ struct LocationDetailView: View {
         }
         .navigationTitle(appLanguage.localizedString(for: "loc.title"))
         .background(Color(uiColor: .systemGroupedBackground).ignoresSafeArea())
-        .alert(
-            appLanguage == .cantonese ? "語言不支援" : "Language Not Supported",
-            isPresented: $showLanguageAlert
-        ) {
-            Button(appLanguage == .cantonese ? "好" : "OK", role: .cancel) { }
-        } message: {
-            Text(appLanguage == .cantonese
-                 ? "AI 問答遊戲暫時只支援英文。請到「設定」中切換語言。"
-                 : "The AI Quiz is only available in English. Please switch the language in settings.")
-        }
     }
 }
 
