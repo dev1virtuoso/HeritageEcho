@@ -22,6 +22,7 @@ class TimelineViewModel: ObservableObject {
 
 struct TimelineSliderView: View {
     @StateObject private var viewModel = TimelineViewModel()
+    @AppStorage("appLanguage") private var appLanguage: AppLanguage = .english
     @State private var isDragging: Bool = false
     
     var targetCoordinate: CLLocationCoordinate2D
@@ -29,55 +30,31 @@ struct TimelineSliderView: View {
     
     var body: some View {
         ZStack(alignment: .bottom) {
-            HistoricalMapView(targetLocation: targetCoordinate)
-                .ignoresSafeArea()
+            HistoricalMapView(targetLocation: targetCoordinate).ignoresSafeArea()
             
             VStack(spacing: 12) {
                 HStack {
-                    Text("\(locationName) (Latest government photo)")
-                        .font(.subheadline)
-                        .bold()
-                        .foregroundColor(.secondary)
-                    
+                    Text("\(locationName)\(appLanguage.localizedString(for: "time.latestPhoto"))")
+                        .font(.subheadline).bold().foregroundColor(.secondary)
                     Spacer()
-                    
-                    Text("\(Int(viewModel.rawYearValue)) 年")
-                        .font(.headline)
-                        .bold()
-                        .monospacedDigit()
-                        .foregroundColor(isDragging ? .purple : .primary)
+                    Text(String(format: appLanguage.localizedString(for: "time.yearUnit"), Int(viewModel.rawYearValue)))
+                        .font(.headline).bold().monospacedDigit().foregroundColor(isDragging ? .purple : .primary)
                 }
                 
-                Slider(
-                    value: $viewModel.rawYearValue,
-                    in: 1976...2023,
-                    step: 1.0
-                ) { editing in
-                    withAnimation {
-                        isDragging = editing
-                    }
+                Slider(value: $viewModel.rawYearValue, in: 1976...2023, step: 1.0) { editing in
+                    withAnimation { isDragging = editing }
                 }
                 .tint(.purple)
                 
                 HStack {
-                    Text("1976")
-                        .font(.caption2)
-                        .foregroundColor(.secondary)
+                    Text("1976").font(.caption2).foregroundColor(.secondary)
                     Spacer()
-                    Text("2023")
-                        .font(.caption2)
-                        .foregroundColor(.secondary)
+                    Text("2023").font(.caption2).foregroundColor(.secondary)
                 }
             }
-            .padding()
-            .background(.ultraThinMaterial)
-            .cornerRadius(20)
-            .shadow(color: .black.opacity(0.15), radius: 10, y: 5)
-            .padding(.horizontal, 24)
-            .padding(.bottom, 30)
+            .padding().background(.ultraThinMaterial).cornerRadius(20).padding(.horizontal, 24).padding(.bottom, 30)
         }
-        .navigationTitle("\(locationName) Time Map")
-        .navigationBarTitleDisplayMode(.inline)
+        .navigationTitle("\(locationName) \(appLanguage == .cantonese ? "時間地圖" : "Time Map")")
     }
 }
 

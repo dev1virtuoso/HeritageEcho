@@ -6,37 +6,23 @@ import Combine
 import AVFoundation
 import MapKit
 
-struct CulturalLocation: Identifiable {
-    let id = UUID()
-    let name: String
-    let hint: String
-    let icon: String
-    var isUnlocked: Bool
-    let unlockRequirement: String
-}
-
 struct HeritageEchoHomeView: View {
     @AppStorage("userPoints") private var userPoints: Int = 350
     @AppStorage("userName") private var userName: String = "Carson Wu"
     @AppStorage("isDevModeActive") private var isDevModeActive: Bool = false
     @AppStorage("isAudioGuideEnabled") private var isAudioGuideEnabled: Bool = false
     @AppStorage("unlockedLocationsData") private var unlockedLocationsData: String = "Tutorial: The Echo Artifact"
+    @AppStorage("appLanguage") private var appLanguage: AppLanguage = .english
     
-    @State private var locations: [CulturalLocation] = [
-        CulturalLocation(name: "Tutorial: The Echo Artifact", hint: "Learn how to use your AR scanner.", icon: "sparkles", isUnlocked: true, unlockRequirement: "Available anywhere."),
-        CulturalLocation(name: "Tsim Sha Tsui Clock Tower", hint: "Find the red brick tower by the harbor where the old trains used to stop.", icon: "clock.fill", isUnlocked: false, unlockRequirement: "Travel within 50m of the Star Ferry Pier and scan the heritage plaque."),
-        CulturalLocation(name: "The Peak Tower", hint: "Look for the unique bowl-shaped building at the highest point of Hong Kong Island.", icon: "mountain.2.fill", isUnlocked: false, unlockRequirement: "Travel to Victoria Peak and scan the entrance archway.")
-    ]
-    
-    @State private var selectedLockedLocation: CulturalLocation?
+    @State private var selectedLockedLocation: HeritageLocation?
     private let synthesizer = AVSpeechSynthesizer()
+    
+    private let coreLocations = [HeritageConstants.clockTower, HeritageConstants.peakTower]
     
     private var stageProgress: (stage: Int, currentTarget: Int) {
         var target: Double = 500.0
         for stage in 1...9 {
-            if Double(userPoints) < target {
-                return (stage, Int(target))
-            }
+            if Double(userPoints) < target { return (stage, Int(target)) }
             target *= 1.3
         }
         return (10, Int(target))
@@ -45,73 +31,57 @@ struct HeritageEchoHomeView: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                Color(uiColor: .systemGroupedBackground)
-                    .ignoresSafeArea()
+                Color(uiColor: .systemGroupedBackground).ignoresSafeArea()
                 
                 ScrollView {
                     VStack(spacing: 24) {
-                        
                         HStack(alignment: .center) {
                             VStack(alignment: .leading, spacing: 4) {
-                                Text("Welcome back,")
+                                Text(appLanguage.localizedString(for: "home.welcome"))
                                     .font(.subheadline)
                                     .foregroundColor(.secondary)
                                 Text(userName)
                                     .font(.title2)
                                     .bold()
                             }
-                            .accessibilityElement(children: .combine)
-                            .accessibilityLabel("Welcome back, \(userName)")
-                            
                             Spacer()
                             
                             NavigationLink(destination: Text("QR Scanner & Rewards")) {
                                 HStack(spacing: 6) {
                                     Image(systemName: "qrcode.viewfinder")
-                                    Text("\(userPoints) Pts")
+                                    Text("\(userPoints) \(appLanguage.localizedString(for: "home.pts"))")
                                         .bold()
                                 }
-                                .padding(.vertical, 8)
-                                .padding(.horizontal, 12)
+                                .padding(.vertical, 8).padding(.horizontal, 12)
                                 .background(Color(.systemOrange).opacity(0.15))
-                                .foregroundColor(.orange)
-                                .cornerRadius(20)
+                                .foregroundColor(.orange).cornerRadius(20)
                             }
-                            .accessibilityLabel("QR Scanner and Rewards, Current Points: \(userPoints)")
                         }
                         .padding(.horizontal)
                         
-                        // Dynamic Progress Bar
                         let currentStage = stageProgress
                         VStack(alignment: .leading, spacing: 6) {
                             HStack {
-                                Text("Stage \(currentStage.stage) Progress")
-                                    .font(.caption)
-                                    .foregroundColor(.secondary)
+                                Text(String(format: appLanguage.localizedString(for: "home.stageProgress"), currentStage.stage))
+                                    .font(.caption).foregroundColor(.secondary)
                                 Spacer()
                                 Text("\(userPoints) / \(currentStage.currentTarget)")
-                                    .font(.caption)
-                                    .bold()
+                                    .font(.caption).bold()
                             }
                             ProgressView(value: Double(userPoints), total: Double(currentStage.currentTarget))
                                 .tint(.orange)
-                                .accessibilityValue("\(userPoints) out of \(currentStage.currentTarget) points for Stage \(currentStage.stage)")
                         }
                         .padding(.horizontal)
 
                         if isDevModeActive {
                             HStack {
                                 Image(systemName: "hammer.fill")
-                                Text("Developer Mode Active: All locations unlocked.")
-                                    .font(.caption)
-                                    .bold()
+                                Text(appLanguage.localizedString(for: "home.devModeActive"))
+                                    .font(.caption).bold()
                                 Spacer()
                             }
-                            .padding()
-                            .background(Color.red.opacity(0.15))
-                            .foregroundColor(.red)
-                            .cornerRadius(12)
-                            .padding(.horizontal)
+                            .padding().background(Color.red.opacity(0.15))
+                            .foregroundColor(.red).cornerRadius(12).padding(.horizontal)
                         }
                         
                         NavigationLink(destination: ARCameraView()) {
@@ -121,51 +91,38 @@ struct HeritageEchoHomeView: View {
                                     .frame(height: 140)
                                 VStack(alignment: .leading, spacing: 8) {
                                     HStack {
-                                        Image(systemName: "arkit")
-                                            .font(.title2)
-                                        Text("Open AR Scanner")
-                                            .font(.title3)
-                                            .bold()
+                                        Image(systemName: "arkit").font(.title2)
+                                        Text(appLanguage.localizedString(for: "home.arTitle")).font(.title3).bold()
                                     }
-                                    Text("Point your camera at a historical landmark or scan a QR code to unlock a new mission.")
-                                        .font(.subheadline)
-                                        .multilineTextAlignment(.leading)
-                                        .opacity(0.9)
+                                    Text(appLanguage.localizedString(for: "home.arDesc"))
+                                        .font(.subheadline).multilineTextAlignment(.leading).opacity(0.9)
                                 }
-                                .foregroundColor(.white)
-                                .padding(20)
+                                .foregroundColor(.white).padding(20)
                             }
                         }
                         .padding(.horizontal)
-                        .accessibilityLabel("Open AR Scanner to unlock new missions")
                         
                         VStack(alignment: .leading, spacing: 16) {
-                            Text("Mission Board")
-                                .font(.title3)
-                                .bold()
-                                .padding(.horizontal)
+                            Text(appLanguage.localizedString(for: "home.missionBoard"))
+                                .font(.title3).bold().padding(.horizontal)
                             
                             LazyVStack(spacing: 16) {
-                                ForEach(locations) { location in
-                                    let isEffectivelyUnlocked = location.isUnlocked || isDevModeActive || unlockedLocationsData.contains(location.name)
-                                    
-                                    if isEffectivelyUnlocked {
-                                        if location.name.contains("Tutorial") {
-                                            NavigationLink(destination: TutorialView(userPoints: $userPoints)) {
-                                                LocationCard(location: location, isUnlocked: true)
-                                            }
-                                            .buttonStyle(PlainButtonStyle())
-                                        } else {
-                                            NavigationLink(destination: LocationDetailView(location: location, userPoints: $userPoints)) {
-                                                LocationCard(location: location, isUnlocked: true)
-                                            }
-                                            .buttonStyle(PlainButtonStyle())
+                                let tutUnlocked = unlockedLocationsData.contains("Tutorial: The Echo Artifact") || isDevModeActive
+                                NavigationLink(destination: TutorialView(userPoints: $userPoints)) {
+                                    LocalizedLocationCard(name: appLanguage == .cantonese ? "教學任務：尋找迴響文物" : "Tutorial: The Echo Artifact", icon: "sparkles", isUnlocked: tutUnlocked)
+                                }
+                                .buttonStyle(PlainButtonStyle())
+                                
+                                ForEach(coreLocations, id: \.nameEN) { location in
+                                    let isUnlocked = isDevModeActive || unlockedLocationsData.contains(location.nameEN)
+                                    if isUnlocked {
+                                        NavigationLink(destination: LocationDetailView(location: location, userPoints: $userPoints)) {
+                                            LocalizedLocationCard(name: location.name(for: appLanguage), icon: location.icon, isUnlocked: true)
                                         }
+                                        .buttonStyle(PlainButtonStyle())
                                     } else {
-                                        Button(action: {
-                                            selectedLockedLocation = location
-                                        }) {
-                                            LocationCard(location: location, isUnlocked: false)
+                                        Button(action: { selectedLockedLocation = location }) {
+                                            LocalizedLocationCard(name: location.name(for: appLanguage), icon: location.icon, isUnlocked: false)
                                         }
                                         .buttonStyle(PlainButtonStyle())
                                     }
@@ -176,34 +133,23 @@ struct HeritageEchoHomeView: View {
 
                         Button(action: speakWelcomeMessage) {
                             HStack {
-                                Image(systemName: "waveform.circle.fill")
-                                    .font(.title2)
-                                Text("Replay Audio Guide")
-                                    .bold()
+                                Image(systemName: "waveform.circle.fill").font(.title2)
+                                Text(appLanguage.localizedString(for: "home.replayAudio")).bold()
                                 Spacer()
                             }
-                            .padding()
-                            .background(Color(uiColor: .systemBackground))
-                            .foregroundColor(.primary)
-                            .cornerRadius(12)
-                            .shadow(color: Color.black.opacity(0.05), radius: 5, y: 2)
+                            .padding().background(Color(uiColor: .systemBackground))
+                            .foregroundColor(.primary).cornerRadius(12)
                         }
-                        .padding(.horizontal)
-                        .padding(.top, 8)
-                        .accessibilityLabel("Replay Audio Guide Overview")
-                        
+                        .padding(.horizontal).padding(.top, 8)
                     }
                     .padding(.vertical)
                 }
             }
-            .navigationTitle("HeritageEcho")
-            .navigationBarTitleDisplayMode(.large)
+            .navigationTitle(appLanguage.localizedString(for: "home.title"))
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
                     NavigationLink(destination: SettingView()) {
-                        Image(systemName: "gearshape.fill")
-                            .foregroundColor(.primary)
-                            .accessibilityLabel("Settings")
+                        Image(systemName: "gearshape.fill").foregroundColor(.primary)
                     }
                 }
             }
@@ -212,39 +158,95 @@ struct HeritageEchoHomeView: View {
             }
             .onAppear {
                 if isAudioGuideEnabled {
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
-                        speakWelcomeMessage()
-                    }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { speakWelcomeMessage() }
                 }
             }
         }
     }
     
     private func speakWelcomeMessage() {
-        do {
-            try AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio, options: .duckOthers)
-            try AVAudioSession.sharedInstance().setActive(true)
-        } catch {
-            print("Audio Session configuration failed: \(error.localizedDescription)")
-        }
-        
         let currentStage = stageProgress
-        let text = "Welcome to the Heritage Echo Mission Board, \(userName). You currently have \(userPoints) points. Your goal for Stage \(currentStage.stage) is \(currentStage.currentTarget) points. Tap 'Open AR Scanner' to scan landmarks in the real world."
+        let localizedTemplate = appLanguage.localizedString(for: "home.audioSpeech")
+        let text = String(format: localizedTemplate, userName, userPoints, currentStage.stage, currentStage.currentTarget)
         
         let utterance = AVSpeechUtterance(string: text)
-        utterance.voice = AVSpeechSynthesisVoice(language: "en-US")
+        utterance.voice = AVSpeechSynthesisVoice(language: appLanguage == .cantonese ? "zh-HK" : "en-US")
         utterance.rate = 0.5
         
-        if synthesizer.isSpeaking {
-            synthesizer.stopSpeaking(at: .immediate)
-        } else {
-            synthesizer.speak(utterance)
+        if synthesizer.isSpeaking { synthesizer.stopSpeaking(at: .immediate) }
+        else { synthesizer.speak(utterance) }
+    }
+}
+
+struct LocalizedLocationCard: View {
+    @AppStorage("appLanguage") private var appLanguage: AppLanguage = .english
+    let name: String
+    let icon: String
+    let isUnlocked: Bool
+    
+    var body: some View {
+        HStack(spacing: 16) {
+            Image(systemName: icon)
+                .font(.title).foregroundColor(isUnlocked ? .white : .secondary)
+                .frame(width: 60, height: 60)
+                .background(isUnlocked ? Color.blue : Color(uiColor: .systemGray5)).clipShape(Circle())
+            
+            VStack(alignment: .leading, spacing: 6) {
+                Text(name).font(.headline).foregroundColor(isUnlocked ? .primary : .secondary)
+                Text(appLanguage.localizedString(for: isUnlocked ? "home.unlockedCard" : "home.lockedCard"))
+                    .font(.caption).bold().foregroundColor(isUnlocked ? .green : .orange)
+            }
+            Spacer()
+            Image(systemName: isUnlocked ? "chevron.right" : "lock.fill")
+                .foregroundColor(isUnlocked ? .blue : .secondary)
+        }
+        .padding().background(Color(uiColor: .systemBackground)).cornerRadius(16)
+    }
+}
+
+struct LockedLocationSheet: View {
+    @AppStorage("appLanguage") private var appLanguage: AppLanguage = .english
+    let location: HeritageLocation
+    @Environment(\.dismiss) var dismiss
+    
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 24) {
+                Image(systemName: "lock.circle.fill").font(.system(size: 80)).foregroundColor(.orange).padding(.top, 40)
+                Text(appLanguage.localizedString(for: "locked.title")).font(.title).bold()
+                Text(location.name(for: appLanguage)).font(.title3).foregroundColor(.secondary).multilineTextAlignment(.center)
+                
+                VStack(alignment: .leading, spacing: 16) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(appLanguage.localizedString(for: "locked.howTo")).font(.headline)
+                        Text(location.requirement(for: appLanguage)).font(.body).foregroundColor(.secondary)
+                    }
+                    Divider()
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(appLanguage.localizedString(for: "locked.hint")).font(.headline)
+                        Text(location.hint(for: appLanguage)).font(.body).foregroundColor(.secondary)
+                    }
+                }
+                .padding().background(Color(uiColor: .secondarySystemBackground)).cornerRadius(12).padding(.horizontal)
+                Spacer()
+            }
+            .toolbar {
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Button(appLanguage.localizedString(for: "locked.close")) { dismiss() }.fontWeight(.bold)
+                }
+            }
         }
     }
 }
 
+extension HeritageLocation: Identifiable {
+    var id: String { nameEN }
+    var icon: String { nameEN.contains("Clock Tower") ? "clock.fill" : "mountain.2.fill" }
+}
+
 struct LocationDetailView: View {
-    let location: CulturalLocation
+    @AppStorage("appLanguage") private var appLanguage: AppLanguage = .english
+    let location: HeritageLocation
     @Binding var userPoints: Int
     
     var body: some View {
@@ -252,131 +254,70 @@ struct LocationDetailView: View {
             VStack(spacing: 20) {
                 VStack(spacing: 12) {
                     Image(systemName: location.icon)
-                        .font(.system(size: 60))
-                        .foregroundColor(.blue)
-                        .padding()
-                        .background(Color.blue.opacity(0.15))
-                        .clipShape(Circle())
+                        .font(.system(size: 60)).foregroundColor(.blue).padding()
+                        .background(Color.blue.opacity(0.15)).clipShape(Circle())
                     
-                    Text(location.name)
-                        .font(.title)
-                        .bold()
-                        .multilineTextAlignment(.center)
-                    
-                    Text("All interactive layers successfully unlocked.")
-                        .font(.subheadline)
-                        .foregroundColor(.green)
+                    Text(location.name(for: appLanguage)).font(.title).bold().multilineTextAlignment(.center)
+                    Text(appLanguage.localizedString(for: "loc.unlockedLayers")).font(.subheadline).foregroundColor(.green)
                 }
                 .padding(.vertical)
                 
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 16) {
-                    
                     NavigationLink(destination: HeritageMapView(geoJSONFileName: "monuments.geojson")) {
-                        HomeMenuCard(
-                            icon: "map.fill",
-                            title: "Historical Maps",
-                            description: "View dynamic GeoJSON map overlay.",
-                            color: .blue
-                        )
+                        HomeMenuCard(icon: "map.fill", title: appLanguage.localizedString(for: "loc.mapsTitle"), description: appLanguage.localizedString(for: "loc.mapsDesc"), color: .blue)
                     }
 
-                    NavigationLink(destination: {
-                        if location.name.contains("Clock Tower") {
-                            TimelineSliderView(
-                                targetCoordinate: CLLocationCoordinate2D(latitude: 22.2936, longitude: 114.1693),
-                                locationName: "Tsim Sha Tsui Clock Tower"
-                            )
-                        } else {
-                            TimelineSliderView(
-                                targetCoordinate: CLLocationCoordinate2D(latitude: 22.2711, longitude: 114.1497),
-                                locationName: "The Peak Tower"
-                            )
-                        }
-                    }) {
-                        HomeMenuCard(
-                            icon: "clock.arrow.circlepath",
-                            title: "Time Map",
-                            description: "View historical orthophotos of the area within a 5-kilometer radius of this site.",
-                            color: .orange
-                        )
+                    NavigationLink(destination: TimelineSliderView(targetCoordinate: location.coordinate, locationName: location.name(for: appLanguage))) {
+                        HomeMenuCard(icon: "clock.arrow.circlepath", title: appLanguage.localizedString(for: "loc.timeTitle"), description: appLanguage.localizedString(for: "loc.timeDesc"), color: .orange)
                     }
 
-                    NavigationLink(destination: ChatView(scannedObject: location.name)) {
-                        HomeMenuCard(
-                            icon: "brain.head.profile",
-                            title: "AI Tutor",
-                            description: "Ask questions about this specific landmark.",
-                            color: .purple
-                        )
+                    NavigationLink(destination: ChatView(scannedObject: location.name(for: appLanguage), coordinate: location.coordinate)) {
+                        HomeMenuCard(icon: "brain.head.profile", title: appLanguage.localizedString(for: "loc.tutorTitle"), description: appLanguage.localizedString(for: "loc.tutorDesc"), color: .purple)
                     }
-                    
-                    NavigationLink(destination: QuizView(userPoints: $userPoints, dynamicTopic: location.name)) {
-                        HomeMenuCard(
-                            icon: "gamecontroller.fill",
-                            title: "Culture Quiz",
-                            description: "Test your knowledge and earn points.",
-                            color: .green
-                        )
+
+                    NavigationLink(destination: QuizView(userPoints: $userPoints, dynamicTopic: location.name(for: appLanguage))) {
+                        HomeMenuCard(icon: "gamecontroller.fill", title: appLanguage.localizedString(for: "loc.quizTitle"), description: appLanguage.localizedString(for: "loc.quizDesc"), color: .green)
                     }
                     
                     NavigationLink(destination: ArchitectureAnalysisView(location: location)) {
-                        HomeMenuCard(
-                            icon: "house.and.flag.fill",
-                            title: "Architecture",
-                            description: "Compare structural styles and heritage.",
-                            color: .red
-                        )
+                        HomeMenuCard(icon: "house.and.flag.fill", title: appLanguage.localizedString(for: "loc.archTitle"), description: appLanguage.localizedString(for: "loc.archDesc"), color: .red)
                     }
                 }
                 .padding(.horizontal)
             }
-            .padding(.bottom, 30)
         }
-        .navigationTitle("Location Hub")
-        .navigationBarTitleDisplayMode(.inline)
+        .navigationTitle(appLanguage.localizedString(for: "loc.title"))
         .background(Color(uiColor: .systemGroupedBackground).ignoresSafeArea())
     }
 }
 
 struct ArchitectureAnalysisView: View {
-    let location: CulturalLocation
+    @AppStorage("appLanguage") private var appLanguage: AppLanguage = .english
+    let location: HeritageLocation
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 ZStack {
                     Color(uiColor: .secondarySystemBackground)
-                    Image(systemName: "building.columns.fill")
-                        .font(.system(size: 80))
-                        .foregroundColor(.red)
-                        .padding(.vertical, 40)
+                    Image(systemName: "building.columns.fill").font(.system(size: 80)).foregroundColor(.red).padding(.vertical, 40)
                 }
-                .cornerRadius(16)
-                .padding(.horizontal)
+                .cornerRadius(16).padding(.horizontal)
 
                 VStack(alignment: .leading, spacing: 12) {
-                    Text("Structural Style")
-                        .font(.title2)
-                        .bold()
-                    Text("The \(location.name) features distinct historical architectural elements, blending functional utility with enduring aesthetic value indicative of its era.")
-                        .font(.body)
-                        .foregroundColor(.secondary)
+                    Text(appLanguage.localizedString(for: "arch.structStyle")).font(.title2).bold()
+                    Text(String(format: appLanguage.localizedString(for: "arch.structDesc"), location.name(for: appLanguage)))
+                        .font(.body).foregroundColor(.secondary)
 
                     Divider().padding(.vertical, 8)
 
-                    Text("Heritage Preservation")
-                        .font(.title2)
-                        .bold()
-                    Text("Maintained under local antiquities ordinances, this structure's key visual characteristics have been preserved using non-invasive reinforcement techniques to retain authenticity.")
-                        .font(.body)
-                        .foregroundColor(.secondary)
+                    Text(appLanguage.localizedString(for: "arch.preservation")).font(.title2).bold()
+                    Text(appLanguage.localizedString(for: "arch.preservationDesc")).font(.body).foregroundColor(.secondary)
                 }
                 .padding(.horizontal)
             }
-            .padding(.vertical)
         }
-        .navigationTitle("Architecture: \(location.name)")
-        .navigationBarTitleDisplayMode(.inline)
+        .navigationTitle("\(appLanguage.localizedString(for: "loc.archTitle")): \(location.name(for: appLanguage))")
         .background(Color(uiColor: .systemGroupedBackground).ignoresSafeArea())
     }
 }
@@ -416,107 +357,6 @@ struct HomeMenuCard: View {
         .background(Color(uiColor: .systemBackground))
         .cornerRadius(16)
         .shadow(color: Color.black.opacity(0.05), radius: 8, x: 0, y: 4)
-    }
-}
-
-struct LocationCard: View {
-    let location: CulturalLocation
-    let isUnlocked: Bool
-    
-    var body: some View {
-        HStack(spacing: 16) {
-            Image(systemName: location.icon)
-                .font(.title)
-                .foregroundColor(isUnlocked ? .white : .secondary)
-                .frame(width: 60, height: 60)
-                .background(isUnlocked ? Color.blue : Color(uiColor: .systemGray5))
-                .clipShape(Circle())
-            
-            VStack(alignment: .leading, spacing: 6) {
-                Text(location.name)
-                    .font(.headline)
-                    .foregroundColor(isUnlocked ? .primary : .secondary)
-                
-                if isUnlocked {
-                    Text("Unlocked - Tap to Explore")
-                        .font(.caption)
-                        .bold()
-                        .foregroundColor(.green)
-                } else {
-                    Text("Locked - Tap for hints")
-                        .font(.caption)
-                        .bold()
-                        .foregroundColor(.orange)
-                }
-            }
-            Spacer()
-            
-            Image(systemName: isUnlocked ? "chevron.right" : "lock.fill")
-                .foregroundColor(isUnlocked ? .blue : .secondary)
-        }
-        .padding()
-        .background(Color(uiColor: .systemBackground))
-        .cornerRadius(16)
-        .shadow(color: Color.black.opacity(0.05), radius: 5, y: 2)
-        .opacity(isUnlocked ? 1.0 : 0.7)
-    }
-}
-
-struct LockedLocationSheet: View {
-    let location: CulturalLocation
-    @Environment(\.dismiss) var dismiss
-    
-    var body: some View {
-        NavigationStack {
-            VStack(spacing: 24) {
-                Image(systemName: "lock.circle.fill")
-                    .font(.system(size: 80))
-                    .foregroundColor(.orange)
-                    .padding(.top, 40)
-                
-                Text("Location Locked")
-                    .font(.title)
-                    .bold()
-                
-                Text(location.name)
-                    .font(.title3)
-                    .foregroundColor(.secondary)
-                    .multilineTextAlignment(.center)
-                
-                VStack(alignment: .leading, spacing: 16) {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("How to unlock:")
-                            .font(.headline)
-                        Text(location.unlockRequirement)
-                            .font(.body)
-                            .foregroundColor(.secondary)
-                    }
-                    
-                    Divider()
-                    
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("Hint:")
-                            .font(.headline)
-                        Text(location.hint)
-                            .font(.body)
-                            .foregroundColor(.secondary)
-                    }
-                }
-                .padding()
-                .background(Color(uiColor: .secondarySystemBackground))
-                .cornerRadius(12)
-                .padding(.horizontal)
-                
-                Spacer()
-            }
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    Button("Close") { dismiss() }
-                        .fontWeight(.bold)
-                }
-            }
-        }
     }
 }
 

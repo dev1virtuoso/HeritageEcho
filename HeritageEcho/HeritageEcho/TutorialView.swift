@@ -24,94 +24,70 @@ class TutorialViewModel: ObservableObject {
 
 struct TutorialView: View {
     @StateObject private var viewModel = TutorialViewModel()
+    @AppStorage("appLanguage") private var appLanguage: AppLanguage = .english
     @Binding var userPoints: Int
     @Environment(\.dismiss) var dismiss
     
     var body: some View {
         ZStack {
-            TutorialARViewContainer(viewModel: viewModel)
-                .ignoresSafeArea()
+            TutorialARViewContainer(viewModel: viewModel).ignoresSafeArea()
             
             VStack {
                 Spacer()
-                
                 VStack(spacing: 16) {
                     instructionHeader
-                    
-                    Text(instructionText)
-                        .font(.body)
-                        .multilineTextAlignment(.center)
-                        .foregroundColor(.white)
+                    Text(instructionText).font(.body).multilineTextAlignment(.center).foregroundColor(.white)
                     
                     if case .identified(let objectName) = viewModel.state {
                         VStack(spacing: 12) {
                             NavigationLink(destination: ChatView(scannedObject: objectName)) {
-                                ActionButton(title: "Talk to AI about \(objectName.capitalized)", color: .purple, icon: "brain")
+                                ActionButton(title: String(format: appLanguage.localizedString(for: "tut.talkAI"), objectName.capitalized), color: .purple, icon: "brain")
                             }
-                            
                             NavigationLink(destination: QuizView(userPoints: $userPoints, dynamicTopic: objectName)) {
-                                ActionButton(title: "Take a Quiz on \(objectName.capitalized)", color: .green, icon: "gamecontroller")
+                                ActionButton(title: String(format: appLanguage.localizedString(for: "tut.quizAI"), objectName.capitalized), color: .green, icon: "gamecontroller")
                             }
-                            
                             Button(action: finishTutorial) {
-                                ActionButton(title: "Finish & Claim 100 Pts", color: .blue, icon: "checkmark.seal.fill")
+                                ActionButton(title: appLanguage.localizedString(for: "tut.claim"), color: .blue, icon: "checkmark.seal.fill")
                             }
                         }
                         .padding(.top, 10)
                     }
                 }
-                .padding()
-                .background(.ultraThinMaterial)
-                .environment(\.colorScheme, .dark)
-                .cornerRadius(20)
-                .padding(.horizontal, 24)
-                .padding(.bottom, 40)
-                .shadow(radius: 10)
+                .padding().background(.ultraThinMaterial).environment(\.colorScheme, .dark).cornerRadius(20).padding(.horizontal, 24).padding(.bottom, 40)
             }
             
             if viewModel.state == .processing {
                 Color.black.opacity(0.4).ignoresSafeArea()
-                ProgressView("Analyzing Object...")
-                    .padding()
-                    .background(.ultraThinMaterial)
-                    .cornerRadius(12)
+                ProgressView(appLanguage.localizedString(for: "tut.analyzing")).padding().background(.ultraThinMaterial).cornerRadius(12)
             }
         }
-        .navigationTitle("AI Vision Scanner")
-        .navigationBarTitleDisplayMode(.inline)
-        .onDisappear {
-            viewModel.reset()
-        }
+        .navigationTitle(appLanguage == .cantonese ? "AI 視覺掃描器" : "AI Vision Scanner")
+        .onDisappear { viewModel.reset() }
     }
     
     @ViewBuilder
     private var instructionHeader: some View {
         HStack {
-            Image(systemName: iconName)
-                .font(.title)
-                .foregroundColor(iconColor)
-            Text(titleText)
-                .font(.title2)
-                .bold()
-                .foregroundColor(.white)
+            Image(systemName: iconName).font(.title).foregroundColor(iconColor)
+            Text(titleText).font(.title2).bold().foregroundColor(.white)
         }
     }
     
     private var instructionText: String {
         switch viewModel.state {
-        case .scanning: return "Point your camera at any everyday object (like a cup, laptop, or chair) and tap the screen to scan it."
-        case .processing: return "Our AI is identifying the object..."
-        case .identified(let name): return "Object detected: \(name.capitalized)! Choose an interaction below."
-        case .completed: return "Tutorial Complete!"
+        case .scanning: return appLanguage.localizedString(for: "tut.scanDesc")
+        case .processing: return appLanguage.localizedString(for: "tut.procDesc")
+        case .identified(let name): return String(format: appLanguage.localizedString(for: "tut.identDesc"), name.capitalized)
+        case .completed: return appLanguage.localizedString(for: "tut.compDesc")
         }
     }
     
     private var titleText: String {
         switch viewModel.state {
-        case .scanning: return "Scan an Object"
-        case .processing: return "Processing"
-        case .identified: return "Object Identified"
-        case .completed: return "Complete"
+        case .scanning: return appLanguage.localizedString(for: "tut.scanObj")
+        case .processing: return appLanguage.localizedString(for: "tut.processing")
+        case .identified: return appLanguage.localizedString(for: "tut.identified")
+        case .completed: return appLanguage.localizedString(for: "tut.complete")
         }
     }
     
@@ -134,8 +110,6 @@ struct TutorialView: View {
     }
     
     private func finishTutorial() {
-        let generator = UINotificationFeedbackGenerator()
-        generator.notificationOccurred(.success)
         userPoints += 100
         viewModel.state = .completed
         dismiss()

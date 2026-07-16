@@ -1,6 +1,7 @@
 import SwiftUI
 import Combine
 import MediaPipeTasksGenAI
+import CoreLocation
 
 struct QuizQuestion: Identifiable, Decodable {
     var id = UUID()
@@ -10,10 +11,7 @@ struct QuizQuestion: Identifiable, Decodable {
     let explanation: String
     
     enum CodingKeys: String, CodingKey {
-        case question
-        case options
-        case correctIndex
-        case explanation
+        case question, options, correctIndex, explanation
     }
     
     init(from decoder: Decoder) throws {
@@ -45,6 +43,10 @@ class QuizViewModel: ObservableObject {
     var isScoreSettled: Bool = false
     private var llmInference: LlmInference?
     
+    private var targetLocationName: String = "Hong Kong History"
+    private var targetCoordinate: CLLocationCoordinate2D?
+    private var gameLanguage: AppLanguage = .english
+    
     var currentQuestion: QuizQuestion? {
         guard !questions.isEmpty && currentIndex < questions.count else { return nil }
         return questions[currentIndex]
@@ -73,8 +75,7 @@ class QuizViewModel: ObservableObject {
         options.maxTokens = 1024
         
         do {
-            let inferenceTask = try LlmInference(options: options)
-            self.llmInference = inferenceTask
+            self.llmInference = try LlmInference(options: options)
             self.isModelLoaded = true
         } catch {
             self.errorMessage = "Failed to initialize MediaPipe LlmInference: \(error.localizedDescription)"
@@ -83,7 +84,13 @@ class QuizViewModel: ObservableObject {
         }
     }
     
-    func startDynamicGame(topic: String) async {
+    func configureLocationAndLanguage(topic: String, coordinate: CLLocationCoordinate2D?, language: AppLanguage) {
+        self.targetLocationName = topic
+        self.targetCoordinate = coordinate
+        self.gameLanguage = language
+    }
+    
+    func startDynamicGame() async {
         guard isModelLoaded, let inferenceTask = llmInference else {
             self.isLoadingFailed = true
             self.isLoading = false
@@ -93,22 +100,37 @@ class QuizViewModel: ObservableObject {
         
         self.isLoading = true
         self.isLoadingFailed = false
-        self.rawAIResponse = "Generating response from Gemma..."
+        self.rawAIResponse = "Generating custom questions for \(targetLocationName)..."
+        
+        let locationDetails = targetCoordinate != nil
+            ? "Located near GPS Coordinates Latitude: \(targetCoordinate!.latitude), Longitude: \(targetCoordinate!.longitude)."
+            : "Located in Hong Kong."
+            
+        let languageInstruction = gameLanguage == .cantonese
+            ? "All quiz questions, options, and explanations must be generated in Traditional Chinese (廣東話/繁體中文) matching typical HK high school history curriculum."
+            : "All quiz questions, options, and explanations must be generated in warm, accessible, educational English."
         
         let prompt = """
-        You are a strict trivia quiz generator. You must output ONLY a raw JSON array matching the template. Do not write explanations, markdown, or code blocks.
-
-        [Template]
+        You are a strict trivia quiz generator. You must output ONLY a raw JSON array matching the template. Do not write explanations outside JSON, markdown, or code blocks.
+        
+        Target Topic/Location: \(targetLocationName)
+        Location Context: \(locationDetails)
+        
+        [Language Requirement]
+        \(languageInstruction)
+        
+        [JSON Schema Template]
         [
           {
-            "question": "What is the capital of France?",
-            "options": ["Paris", "London", "Berlin", "Madrid"],
+            "question": "Insert Question Text Here",
+            "options": ["Option A", "Option B", "Option C", "Option D"],
             "correctIndex": 0,
-            "explanation": "Paris has been the capital of France since the late 10th century."
+            "explanation": "Insert descriptive historical explanation here to reinforce culture and regional roots."
           }
         ]
 
-        Generate exactly 10 multiple-choice questions about the topic '\(topic)'.
+        Generate exactly 5 multiple-choice questions about the historical and regional significance of '\(targetLocationName)'. Ensure the keys of the JSON dictionary are strictly in English ("question", "options", "correctIndex", "explanation") but the inner values are in \(gameLanguage == .cantonese ? "Traditional Chinese" : "English").
+        
         JSON Output:
         """
         
@@ -124,7 +146,6 @@ class QuizViewModel: ObservableObject {
                 await MainActor.run {
                     print("[MediaPipe GenAI] On-device inference error: \(error.localizedDescription)")
                     self.errorMessage = error.localizedDescription
-                    self.rawAIResponse = "Inference Failed\nError: \(error.localizedDescription)"
                     self.isLoadingFailed = true
                     self.isLoading = false
                 }
@@ -142,7 +163,7 @@ class QuizViewModel: ObservableObject {
            let end = cleanJSON.lastIndex(of: "]") {
             cleanJSON = String(cleanJSON[start...end])
         } else {
-            self.errorMessage = "Response format was not a valid JSON array."
+            self.errorMessage = "Response was not a valid JSON array."
             self.isLoadingFailed = true
             self.isLoading = false
             return
@@ -157,7 +178,6 @@ class QuizViewModel: ObservableObject {
         
         do {
             let generatedQuestions = try JSONDecoder().decode([QuizQuestion].self, from: jsonData)
-            
             self.questions = generatedQuestions
             self.currentIndex = 0
             self.score = 0
@@ -167,7 +187,7 @@ class QuizViewModel: ObservableObject {
             self.resetTurn()
         } catch {
             print("[Parser] JSON parsing error: \(error)")
-            self.errorMessage = "Parsing Error: \(error.localizedDescription)\nOutput snippet: \(cleanJSON.prefix(50))..."
+            self.errorMessage = "Parsing Error: \(error.localizedDescription)\nContent snippet:\n\(cleanJSON.prefix(150))"
             self.isLoadingFailed = true
             self.isLoading = false
         }
@@ -199,13 +219,16 @@ struct QuizView: View {
     @StateObject private var viewModel = QuizViewModel()
     @Binding var userPoints: Int
     var dynamicTopic: String?
+    var coordinate: CLLocationCoordinate2D?
     
+    @AppStorage("appLanguage") private var appLanguage: AppLanguage = .english
     @AppStorage("isDevModeActive") private var isDevModeActive: Bool = false
     @State private var hasCopied: Bool = false
     
-    init(userPoints: Binding<Int>, dynamicTopic: String? = nil) {
+    init(userPoints: Binding<Int>, dynamicTopic: String? = nil, coordinate: CLLocationCoordinate2D? = nil) {
         self._userPoints = userPoints
         self.dynamicTopic = dynamicTopic
+        self.coordinate = coordinate
     }
     
     var body: some View {
@@ -218,7 +241,7 @@ struct QuizView: View {
                         VStack(spacing: 16) {
                             ProgressView()
                                 .scaleEffect(1.2)
-                            Text(!viewModel.isModelLoaded ? "Loading on-device Gemma engine..." : "On-Device AI is writing your quiz...")
+                            Text(!viewModel.isModelLoaded ? appLanguage.localizedString(for: "quiz.engineLoading") : appLanguage.localizedString(for: "quiz.loading"))
                                 .font(.headline)
                                 .foregroundColor(.secondary)
                                 .padding(.top)
@@ -229,7 +252,7 @@ struct QuizView: View {
                             Image(systemName: "exclamationmark.triangle.fill")
                                 .font(.largeTitle)
                                 .foregroundColor(.red)
-                            Text("AI Quiz Generation Failed")
+                            Text(appLanguage.localizedString(for: "quiz.failed"))
                                 .font(.headline)
                             if let errorMsg = viewModel.errorMessage {
                                 Text(errorMsg)
@@ -238,16 +261,16 @@ struct QuizView: View {
                                     .multilineTextAlignment(.center)
                                     .padding(.horizontal, 24)
                             }
-                            Button("Try Again") {
-                                Task { await viewModel.startDynamicGame(topic: dynamicTopic ?? "Hong Kong History") }
+                            Button(appLanguage.localizedString(for: "quiz.tryAgain")) {
+                                triggerGameGeneration()
                             }
                             .foregroundColor(.green)
                             .padding()
                         }
                         .frame(minHeight: 300)
                     } else if viewModel.isGameOver {
-                        GameOverView(score: viewModel.score, totalMax: viewModel.questions.count * 100) {
-                            Task { await viewModel.startDynamicGame(topic: dynamicTopic ?? "Hong Kong History") }
+                        GameOverView(score: viewModel.score, totalMax: viewModel.questions.count * 100, appLanguage: appLanguage) {
+                            triggerGameGeneration()
                         }
                         .onAppear {
                             if !viewModel.isScoreSettled {
@@ -259,11 +282,11 @@ struct QuizView: View {
                     } else if let currentQuestion = viewModel.currentQuestion {
                         VStack(spacing: 24) {
                             HStack {
-                                Text("Question \(viewModel.currentIndex + 1) of \(viewModel.questions.count)")
+                                Text(String(format: appLanguage.localizedString(for: "quiz.questionProgress"), viewModel.currentIndex + 1, viewModel.questions.count))
                                     .font(.headline)
                                     .foregroundColor(.secondary)
                                 Spacer()
-                                Text("Score: \(viewModel.score)")
+                                Text("\(appLanguage.localizedString(for: "quiz.score")): \(viewModel.score)")
                                     .font(.headline)
                                     .bold()
                                     .foregroundColor(.green)
@@ -322,7 +345,7 @@ struct QuizView: View {
                                     Button(action: {
                                         withAnimation { viewModel.nextQuestion() }
                                     }) {
-                                        Text(viewModel.currentIndex == viewModel.questions.count - 1 ? "Finish Game" : "Next Question")
+                                        Text(viewModel.currentIndex == viewModel.questions.count - 1 ? appLanguage.localizedString(for: "quiz.finish") : appLanguage.localizedString(for: "quiz.next"))
                                             .font(.headline)
                                             .foregroundColor(.white)
                                             .frame(maxWidth: .infinity)
@@ -342,22 +365,31 @@ struct QuizView: View {
                         developerJSONConsole(rawJSON: rawJSON)
                             .padding(.horizontal)
                             .padding(.bottom, 24)
-                            .transition(.opacity.combined(with: .move(edge: .bottom)))
                     }
                 }
             }
         }
-        .navigationTitle(dynamicTopic != nil ? "\(dynamicTopic!.capitalized) Challenge" : "Culture Challenge")
+        .navigationTitle(appLanguage.localizedString(for: "quiz.title"))
         .navigationBarTitleDisplayMode(.inline)
+        .onChange(of: appLanguage) { _, newLanguage in
+            triggerGameGeneration()
+        }
         .onChange(of: viewModel.isModelLoaded) { _, loaded in
-            if loaded {
-                Task { await viewModel.startDynamicGame(topic: dynamicTopic ?? "Hong Kong History") }
-            }
+            if loaded { triggerGameGeneration() }
         }
         .onAppear {
-            if viewModel.isModelLoaded {
-                Task { await viewModel.startDynamicGame(topic: dynamicTopic ?? "Hong Kong History") }
-            }
+            if viewModel.isModelLoaded { triggerGameGeneration() }
+        }
+    }
+    
+    private func triggerGameGeneration() {
+        viewModel.configureLocationAndLanguage(
+            topic: dynamicTopic ?? "Hong Kong Historic Structures",
+            coordinate: coordinate,
+            language: appLanguage
+        )
+        Task {
+            await viewModel.startDynamicGame()
         }
     }
     
@@ -369,55 +401,32 @@ struct QuizView: View {
                     .font(.caption)
                     .bold()
                     .foregroundColor(.orange)
-                
                 Spacer()
-                
                 Button(action: {
-                    guard !rawJSON.isEmpty else { return }
                     UIPasteboard.general.string = rawJSON
-                    withAnimation {
-                        hasCopied = true
-                    }
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
-                        withAnimation {
-                            hasCopied = false
-                        }
-                    }
+                    hasCopied = true
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 2) { hasCopied = false }
                 }) {
-                    HStack(spacing: 4) {
-                        Image(systemName: hasCopied ? "checkmark.circle.fill" : "doc.on.doc.fill")
-                        Text(hasCopied ? "Copied!" : "Copy")
-                    }
-                    .font(.caption2)
-                    .bold()
-                    .foregroundColor(.white)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 6)
-                    .background(rawJSON.isEmpty ? Color.gray : (hasCopied ? Color.green : Color.orange))
-                    .cornerRadius(8)
+                    Text(hasCopied ? "Copied!" : "Copy")
+                        .font(.caption2)
+                        .padding(6)
+                        .background(Color.orange)
+                        .cornerRadius(6)
                 }
-                .disabled(rawJSON.isEmpty)
             }
-            .padding(.horizontal, 12)
-            .padding(.top, 10)
+            .padding([.horizontal, .top], 10)
             
-            ScrollView(.horizontal, showsIndicators: true) {
-                Text(rawJSON.isEmpty ? "[No response received yet. Engine is idle or loading...]" : rawJSON)
+            ScrollView(.horizontal) {
+                Text(rawJSON)
                     .font(.system(.caption2, design: .monospaced))
-                    .foregroundColor(rawJSON.isEmpty ? .secondary : .amber)
+                    .foregroundColor(.amber)
                     .padding(12)
-                    .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .background(Color.black.opacity(0.95))
+            .background(Color.black)
             .cornerRadius(10)
-            .padding([.horizontal, .bottom], 8)
         }
-        .background(Color.black.opacity(0.1))
+        .background(Color.black.opacity(0.05))
         .cornerRadius(12)
-        .overlay(
-            RoundedRectangle(cornerRadius: 12)
-                .stroke(Color.orange.opacity(0.3), lineWidth: 1)
-        )
     }
     
     struct OptionButton: View {
@@ -435,13 +444,8 @@ struct QuizView: View {
                         .foregroundColor(textColor)
                     Spacer()
                     if isSubmitted {
-                        if isCorrect {
-                            Image(systemName: "checkmark.circle.fill")
-                                .foregroundColor(.green)
-                        } else if isSelected && !isCorrect {
-                            Image(systemName: "xmark.circle.fill")
-                                .foregroundColor(.red)
-                        }
+                        Image(systemName: isCorrect ? "checkmark.circle.fill" : "xmark.circle.fill")
+                            .foregroundColor(isCorrect ? .green : .red)
                     }
                 }
                 .padding()
@@ -477,6 +481,7 @@ struct QuizView: View {
     struct GameOverView: View {
         let score: Int
         let totalMax: Int
+        let appLanguage: AppLanguage
         let playAgainAction: () -> Void
         
         var body: some View {
@@ -484,10 +489,10 @@ struct QuizView: View {
                 Image(systemName: "star.circle.fill")
                     .font(.system(size: 80))
                     .foregroundColor(.yellow)
-                Text("Quiz Completed!")
+                Text(appLanguage.localizedString(for: "quiz.completed"))
                     .font(.largeTitle)
                     .bold()
-                Text("You scored")
+                Text(appLanguage.localizedString(for: "quiz.youScored"))
                     .font(.title3)
                     .foregroundColor(.secondary)
                 Text("\(score) / \(totalMax)")
@@ -495,7 +500,7 @@ struct QuizView: View {
                     .foregroundColor(.green)
                 
                 Button(action: playAgainAction) {
-                    Text("Play Again")
+                    Text(appLanguage.localizedString(for: "quiz.playAgain"))
                         .font(.headline)
                         .foregroundColor(.white)
                         .frame(maxWidth: .infinity)
@@ -507,9 +512,5 @@ struct QuizView: View {
                 .padding(.horizontal, 40)
             }
         }
-    }
-    
-    #Preview {
-        QuizView(userPoints: .constant(0))
     }
 }

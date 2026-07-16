@@ -6,13 +6,31 @@ import CoreLocation
 import Combine
 
 struct HeritageLocation {
-    let name: String
+    let nameEN: String
+    let nameCT: String
+    let hintEN: String
+    let hintCT: String
+    let requirementEN: String
+    let requirementCT: String
+    
     let coordinate: CLLocationCoordinate2D
     let altitude: CLLocationDistance
     let historicalImageName: String
     let physicalWidth: Float
     let physicalHeight: Float
     let activationRadius: CLLocationDistance
+    
+    func name(for language: AppLanguage) -> String {
+        language == .cantonese ? nameCT : nameEN
+    }
+    
+    func hint(for language: AppLanguage) -> String {
+        language == .cantonese ? hintCT : hintEN
+    }
+    
+    func requirement(for language: AppLanguage) -> String {
+        language == .cantonese ? requirementCT : requirementEN
+    }
     
     var aspectRatio: Float {
         return physicalHeight / max(0.001, physicalWidth)
@@ -21,23 +39,27 @@ struct HeritageLocation {
 
 enum HeritageConstants {
     static let clockTower = HeritageLocation(
-        name: "Tsim Sha Tsui Clock Tower",
+        nameEN: "Tsim Sha Tsui Clock Tower", nameCT: "尖沙咀鐘樓",
+        hintEN: "Find the red brick tower by the harbor where the old trains used to stop.",
+        hintCT: "去海旁搵一座舊佛寺火車站側邊嘅紅磚鐘樓。",
+        requirementEN: "Travel within 50m of the Star Ferry Pier and scan the heritage plaque.",
+        requirementCT: "行到天星碼頭 50 米範圍內並掃描文物牌匾。",
         coordinate: CLLocationCoordinate2D(latitude: 22.2936, longitude: 114.1693),
         altitude: 10.0,
         historicalImageName: "historical_clocktower",
-        physicalWidth: 15.0,
-        physicalHeight: 25.0,
-        activationRadius: 50.0
+        physicalWidth: 15.0, physicalHeight: 25.0, activationRadius: 50.0
     )
     
     static let peakTower = HeritageLocation(
-        name: "The Peak Tower",
+        nameEN: "The Peak Tower", nameCT: "凌霄閣",
+        hintEN: "Look for the unique bowl-shaped building at the highest point of Hong Kong Island.",
+        hintCT: "去香港島最高點搵一座獨特碗形嘅建築物。",
+        requirementEN: "Travel to Victoria Peak and scan the entrance archway.",
+        requirementCT: "前往太平山頂並掃描入口拱門。",
         coordinate: CLLocationCoordinate2D(latitude: 22.2711, longitude: 114.1497),
         altitude: 400.0,
         historicalImageName: "historical_peaktower",
-        physicalWidth: 30.0,
-        physicalHeight: 20.0,
-        activationRadius: 100.0
+        physicalWidth: 30.0, physicalHeight: 20.0, activationRadius: 100.0
     )
     
     static let supportedLocations = [clockTower, peakTower]
@@ -117,79 +139,52 @@ class ARCameraViewModel: NSObject, ObservableObject, CLLocationManagerDelegate {
 
 struct ARCameraView: View {
     @StateObject private var viewModel = ARCameraViewModel()
+    @AppStorage("appLanguage") private var appLanguage: AppLanguage = .english
     
     var body: some View {
         ZStack(alignment: .bottom) {
-            ARViewContainer(viewModel: viewModel)
-                .ignoresSafeArea()
+            ARViewContainer(viewModel: viewModel).ignoresSafeArea()
             
             VStack(spacing: 14) {
                 VStack(spacing: 8) {
                     Toggle(isOn: $viewModel.isDeveloperMode) {
                         HStack {
                             Image(systemName: "ladybug.fill")
-                            Text("Developer Mode")
+                            Text(appLanguage.localizedString(for: "ar.devMode"))
                         }
-                        .font(.footnote)
-                        .foregroundColor(.amber)
+                        .font(.footnote).foregroundColor(.amber)
                     }
-                    .toggleStyle(SwitchToggleStyle(tint: .amber))
-                    .padding(.horizontal, 8)
-                    
+                    .toggleStyle(SwitchToggleStyle(tint: .amber)).padding(.horizontal, 8)
                     Divider().background(Color.white.opacity(0.2))
-                    
                     statusBanner
                 }
-                .padding(12)
-                .background(Color.black.opacity(0.8))
-                .cornerRadius(16)
-                .padding(.horizontal)
+                .padding(12).background(Color.black.opacity(0.8)).cornerRadius(16).padding(.horizontal)
                 
                 Spacer()
                 
                 if let error = viewModel.trackingError {
-                    Text(error)
-                        .font(.subheadline)
-                        .foregroundColor(.white)
-                        .padding()
-                        .background(Color.red.opacity(0.85))
-                        .cornerRadius(12)
-                        .padding(.horizontal)
-                        .transition(.opacity)
+                    Text(error).font(.subheadline).foregroundColor(.white).padding()
+                        .background(Color.red.opacity(0.85)).cornerRadius(12).padding(.horizontal)
                 }
                 
                 if viewModel.isDeveloperMode && !viewModel.isContourLocked {
-                    Button(action: {
-                        viewModel.forceLockTrigger.send()
-                    }) {
+                    Button(action: { viewModel.forceLockTrigger.send() }) {
                         HStack {
                             Image(systemName: "bolt.fill")
-                            Text("Force Lock 3D Model (Test)")
+                            Text(appLanguage.localizedString(for: "ar.forceLock"))
                         }
-                        .font(.headline)
-                        .foregroundColor(.white)
-                        .padding()
-                        .frame(maxWidth: .infinity)
-                        .background(Color.orange)
-                        .cornerRadius(14)
-                        .shadow(radius: 6)
+                        .font(.headline).foregroundColor(.white).padding().frame(maxWidth: .infinity)
+                        .background(Color.orange).cornerRadius(14)
                     }
                     .padding(.horizontal, 16)
                 }
                 
-                if viewModel.isContourLocked {
-                    controlPanel
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
-                }
+                if viewModel.isContourLocked { controlPanel }
             }
             .padding(.bottom, 24)
-            .animation(.easeInOut, value: viewModel.isContourLocked)
         }
-        .onAppear {
-            viewModel.checkSupport()
-        }
-        .navigationTitle("AR Scanner")
-        .navigationBarTitleDisplayMode(.inline)
+        .onAppear { viewModel.checkSupport() }
+        .navigationTitle(appLanguage == .cantonese ? "AR 掃描器" : "AR Scanner")
         .environment(\.colorScheme, .dark)
     }
     
@@ -198,22 +193,18 @@ struct ARCameraView: View {
         HStack(spacing: 10) {
             Image(systemName: viewModel.isWithinGeofence ? (viewModel.isContourLocked ? "checkmark.seal.fill" : "viewfinder") : "location.fill")
                 .foregroundColor(viewModel.isWithinGeofence ? (viewModel.isContourLocked ? .green : .yellow) : .secondary)
-            
-            Text(statusText)
-                .font(.subheadline)
-                .bold()
-                .foregroundColor(.white)
+            Text(statusText).font(.subheadline).bold().foregroundColor(.white)
             Spacer()
         }
     }
     
     private var statusText: String {
         if viewModel.isContourLocked {
-            return "Visual Locked: Tsim Sha Tsui Clock Tower"
+            return appLanguage.localizedString(for: "ar.visualLocked")
         } else if viewModel.isWithinGeofence {
-            return "Within range! Frame the silhouette to lock perspective."
+            return appLanguage.localizedString(for: "ar.withinRange")
         } else {
-            return String(format: "%.0f meters away from Clock Tower", viewModel.distanceToTower)
+            return String(format: appLanguage.localizedString(for: "ar.away"), viewModel.distanceToTower)
         }
     }
     
@@ -221,10 +212,8 @@ struct ARCameraView: View {
     private var controlPanel: some View {
         VStack(spacing: 18) {
             VStack(alignment: .leading, spacing: 6) {
-                Text("Select Historical Era")
-                    .font(.caption)
-                    .foregroundColor(.secondary)
-                Picker("Era", selection: $viewModel.selectedEraIndex) {
+                Text(appLanguage.localizedString(for: "ar.selectEra")).font(.caption).foregroundColor(.secondary)
+                Picker(appLanguage.localizedString(for: "ar.era"), selection: $viewModel.selectedEraIndex) {
                     Text("1916-1920").tag(0)
                     Text("1930-1940").tag(1)
                 }
@@ -233,27 +222,17 @@ struct ARCameraView: View {
             
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
-                    Text("Historical")
-                        .font(.caption2)
+                    Text(appLanguage.localizedString(for: "ar.historical")).font(.caption2)
                     Spacer()
-                    Text("Blend Ratio")
-                        .font(.caption)
-                        .bold()
+                    Text(appLanguage.localizedString(for: "ar.blend")).font(.caption).bold()
                     Spacer()
-                    Text("Present")
-                        .font(.caption2)
+                    Text(appLanguage.localizedString(for: "ar.present")).font(.caption2)
                 }
                 .foregroundColor(.secondary)
-                
-                Slider(value: $viewModel.timeBlendRatio, in: 0.0...1.0)
-                    .tint(.purple)
+                Slider(value: $viewModel.timeBlendRatio, in: 0.0...1.0).tint(.purple)
             }
         }
-        .padding(20)
-        .background(Color.black.opacity(0.85))
-        .cornerRadius(24)
-        .padding(.horizontal, 16)
-        .shadow(color: .black.opacity(0.4), radius: 10, y: 5)
+        .padding(20).background(Color.black.opacity(0.85)).cornerRadius(24).padding(.horizontal, 16)
     }
 }
 

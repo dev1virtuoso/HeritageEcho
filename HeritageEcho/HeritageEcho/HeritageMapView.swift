@@ -65,7 +65,7 @@ struct GeometryData: Decodable {
 
 struct MonumentProperties: Decodable {
     let fileRef: String?
-    let name: String // Keeping non-nullable as requested
+    let name: String
     let nameTC: String?
     let address: String?
     let addressTC: String?
@@ -166,7 +166,6 @@ struct HeritageMapView: View {
     private func loadInitialData() {
         self.monuments = GeoJSONParser.loadMonuments(fromFileName: geoJSONFileName)
         
-        // Auto-focus camera on the first available record with geometry
         if let firstMonument = monuments.first(where: { $0.geometry != nil }) {
             let region = MKCoordinateRegion(
                 center: firstMonument.geometry!.centerCoordinate,
