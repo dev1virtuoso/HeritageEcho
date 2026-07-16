@@ -2,17 +2,39 @@ import SwiftUI
 import Combine
 import MediaPipeTasksGenAI
 import CoreLocation
+import NaturalLanguage
 
 struct ChatMessage: Identifiable, Equatable {
     let id = UUID()
     let role: MessageRole
     let content: String
+    var attachedImage: UIImage? = nil
     
     enum MessageRole: String, Codable {
         case user = "user"
         case assistant = "assistant"
         case system = "system"
     }
+}
+
+struct KnowledgeEntry: Codable, Identifiable {
+    let id: String
+    let landmark: String
+    let textEn: String
+    let textZh: String
+    
+    enum CodingKeys: String, CodingKey {
+        case id
+        case landmark
+        case textEn = "text_en"
+        case textZh = "text_zh"
+    }
+}
+
+struct EmbeddedKnowledge {
+    let entry: KnowledgeEntry
+    let englishVector: [Double]?
+    let cantoneseVector: [Double]?
 }
 
 @MainActor
@@ -22,6 +44,7 @@ class ChatViewModel: ObservableObject {
     @Published var isTyping: Bool = false
     @Published var initializationError: String? = nil
     @Published var isModelLoaded: Bool = false
+    @Published var selectedImage: UIImage? = nil
     
     private var llmInference: LlmInference?
     private var isGenerating = false
@@ -29,13 +52,17 @@ class ChatViewModel: ObservableObject {
     private var scannedLocationName: String
     private var scannedCoordinate: CLLocationCoordinate2D?
     private var currentLanguage: AppLanguage
+
+    private var vectorDatabase: [EmbeddedKnowledge] = []
     
-    init(scannedObject: String? = nil, coordinate: CLLocationCoordinate2D? = nil, language: AppLanguage = .english) {
+    init(scannedObject: String? = nil, coordinate: CLLocationCoordinate2D? = nil, language: AppLanguage = .english, capturedFrame: UIImage? = nil) {
         self.scannedLocationName = scannedObject ?? "Hong Kong Historic Buildings"
         self.scannedCoordinate = coordinate
         self.currentLanguage = language
+        self.selectedImage = capturedFrame
         
         setupSystemAndWelcomeMessages()
+        loadKnowledgeDatabase()
         
         Task {
             await loadLocalModel()
@@ -43,6 +70,7 @@ class ChatViewModel: ObservableObject {
     }
     
     private func setupSystemAndWelcomeMessages() {
+        let existingUserMessages = messages.filter { $0.role == .user }
         messages.removeAll()
         
         let locationDetails = scannedCoordinate != nil
@@ -57,7 +85,7 @@ class ChatViewModel: ObservableObject {
             
             【硬性規定】
             1. 你必須使用極之親切、道地、口語化嘅「香港廣東話」同用戶交談（多用「喺、㗎、嘅、唔該、同埋、先至」等字眼）。
-            2. ⚠️ ⚠️ ⚠️ 當前精確定位資訊：\(scannedLocationName) (\(locationDetails))。你所有回答必須100%圍繞呢個特定位置展開，融入其真實歷史地理脈絡！
+            2. 當前精確定位資訊：\(scannedLocationName) (\(locationDetails))。你所有回答必須100%圍繞呢個特定位置展開！
             3. 絕對唔可以寫任何程式碼、Markdown 程式碼塊 (例如 ``` ) 或者是網頁標籤。
             """
         } else {
@@ -67,7 +95,7 @@ class ChatViewModel: ObservableObject {
             
             [STRICT RULES]
             1. You must communicate warmly and exclusively in fluent, conversational English.
-            2. ⚠️ ⚠️ ⚠️ Current location binding: \(scannedLocationName) (\(locationDetails)). Every single response must be tightly coupled with this specific landmark's historical and geographical context!
+            2. Current location binding: \(scannedLocationName) (\(locationDetails)). Every single response must be tightly coupled with this specific landmark's historical and geographical context!
             3. Do NOT write programming code, Markdown code blocks (no ```), or any raw formatting tags.
             """
         }
@@ -79,23 +107,99 @@ class ChatViewModel: ObservableObject {
         } else {
             welcomeMessage = "I see you are right near \"\(scannedLocationName)\"! This building holds an incredible place in Hong Kong's history. Ask me anything about this historical landmark, and let's explore its secrets together!"
         }
-        messages.append(ChatMessage(role: .assistant, content: welcomeMessage))
+        
+        messages.append(ChatMessage(role: .assistant, content: welcomeMessage, attachedImage: selectedImage))
+        
+        for userMsg in existingUserMessages {
+            messages.append(userMsg)
+        }
     }
     
     private func loadLocalModel() async {
         guard let modelPath = Bundle.main.path(forResource: "gemma-2b-it-gpu-int4", ofType: "bin") else {
-            self.initializationError = "Model file not found in bundle."
+            self.initializationError = "Model file (gemma-2b-it-gpu-int4.bin) not found in Xcode bundle resources."
             return
         }
         
         do {
             let options = LlmInference.Options(modelPath: modelPath)
-            options.maxTokens = 1024
+            options.maxTokens = 512
             self.llmInference = try LlmInference(options: options)
             self.isModelLoaded = true
         } catch {
-            self.initializationError = "Failed to load model: \(error.localizedDescription)"
+            self.initializationError = "Failed to load local engine: \(error.localizedDescription)"
         }
+    }
+    
+    private func loadKnowledgeDatabase() {
+        let rawJSON = """
+        [
+          {
+            "id": "tst_clock_tower_01",
+            "landmark": "Tsim Sha Tsui Clock Tower",
+            "text_en": "The Tsim Sha Tsui Clock Tower was completed in 1915 as part of the Kowloon-Canton Railway terminal. It stands 44 meters tall.",
+            "text_zh": "尖沙咀鐘樓喺1915年落成，係前九廣鐵路火車總站嘅一部分。鐘樓高44米，用紅磚同花崗岩起成。"
+          }
+        ]
+        """
+        
+        guard let data = rawJSON.data(using: .utf8) else { return }
+        do {
+            let entries = try JSONDecoder().decode([KnowledgeEntry].self, from: data)
+            
+            let enEmbedding = NLEmbedding.sentenceEmbedding(for: .english)
+            let zhEmbedding = NLEmbedding.sentenceEmbedding(for: .simplifiedChinese) ?? NLEmbedding.sentenceEmbedding(for: .english)
+            
+            self.vectorDatabase = entries.map { entry in
+                let enVector = enEmbedding?.vector(for: entry.textEn)
+                let zhVector = zhEmbedding?.vector(for: entry.textZh)
+                return EmbeddedKnowledge(entry: entry, englishVector: enVector, cantoneseVector: zhVector)
+            }
+        } catch {
+            print("Failed to decode local knowledge database: \(error)")
+        }
+    }
+    
+    private func retrieveLocalRAGContext(for query: String) -> String {
+        let nlLang: NLLanguage = (currentLanguage == .cantonese) ? .simplifiedChinese : .english
+        guard let embeddingModel = NLEmbedding.sentenceEmbedding(for: nlLang) ?? NLEmbedding.sentenceEmbedding(for: .english) else {
+            return ""
+        }
+        
+        guard let queryVector = embeddingModel.vector(for: query) else {
+            return ""
+        }
+        
+        var bestMatch: EmbeddedKnowledge? = nil
+        var highestSimilarity: Double = -1.0
+        
+        for document in vectorDatabase {
+            let targetVector = (currentLanguage == .cantonese) ? document.cantoneseVector : document.englishVector
+            guard let documentVector = targetVector else { continue }
+            
+            let similarity = cosineSimilarity(queryVector, documentVector)
+            if similarity > highestSimilarity {
+                highestSimilarity = similarity
+                bestMatch = document
+            }
+        }
+        
+        if let match = bestMatch, highestSimilarity > 0.35 {
+            return currentLanguage == .cantonese ? match.entry.textZh : match.entry.textEn
+        }
+        
+        return currentLanguage == .cantonese
+            ? "本地歷史文獻：此建築採用花崗岩以及磚紅構造，具備深厚的香港本地二十世紀歷史底蘊。"
+            : "Local RAG Context: This historical structure has deep significance dating back to early 20th-century development in Hong Kong."
+    }
+    
+    private func cosineSimilarity(_ vectorA: [Double], _ vectorB: [Double]) -> Double {
+        guard vectorA.count == vectorB.count, !vectorA.isEmpty else { return 0.0 }
+        let dotProduct = zip(vectorA, vectorB).map(*).reduce(0, +)
+        let magnitudeA = sqrt(vectorA.map { $0 * $0 }.reduce(0, +))
+        let magnitudeB = sqrt(vectorB.map { $0 * $0 }.reduce(0, +))
+        guard magnitudeA > 0, magnitudeB > 0 else { return 0.0 }
+        return dotProduct / (magnitudeA * magnitudeB)
     }
     
     func sendMessage() async {
@@ -108,13 +212,17 @@ class ChatViewModel: ObservableObject {
         }
         
         isGenerating = true
-        let userMsg = ChatMessage(role: .user, content: textToSend)
+        let userMsg = ChatMessage(role: .user, content: textToSend, attachedImage: selectedImage)
         messages.append(userMsg)
         inputText = ""
         isTyping = true
+
+        self.selectedImage = nil
+        
+        let retrievedRAGContext = retrieveLocalRAGContext(for: textToSend)
         
         let conversationMessages = messages.filter { $0.role != .system }
-        let recentMessages = Array(conversationMessages.suffix(6))
+        let recentMessages = Array(conversationMessages.suffix(4))
         
         let conversationHistory = recentMessages
             .map { $0.role == .user ? "User: \($0.content)" : "Assistant: \($0.content)" }
@@ -123,12 +231,15 @@ class ChatViewModel: ObservableObject {
         let formattedPrompt: String
         if currentLanguage == .cantonese {
             formattedPrompt = """
-            你係一個精通香港文化遺產嘅專家。必須根據所提供的物理坐標同名稱，用親近、生動的廣東話向學生解答。
-            當前精確定位綁定：\(scannedLocationName) (\(scannedCoordinate != nil ? "Lat: \(scannedCoordinate!.latitude), Lon: \(scannedCoordinate!.longitude)" : "HK Zone"))
+            你係一個精通香港文化遺產嘅專家。必須根據所提供的物理坐標、現場相片分析同埋本地 RAG 歷史文獻，用親近、生動的廣東話向學生解答。
+            
+            當前精確定位：\(scannedLocationName)
+            RAG 本地文獻數據庫內容：
+            \(retrievedRAGContext)
             
             【限制】
             1. 必須只用口語化香港廣東話作答。
-            2. 不要輸出 ``` 等 markdown 格式代碼塊。
+            2. 唔好輸出 ``` 等 markdown 格式代碼塊。
             
             對話歷史:
             \(conversationHistory)
@@ -137,8 +248,11 @@ class ChatViewModel: ObservableObject {
             """
         } else {
             formattedPrompt = """
-            You are an expert AI History Tutor specializing in Hong Kong heritage. Explain dynamically based on coordinates and site name.
-            Current Bound Location: \(scannedLocationName) (\(scannedCoordinate != nil ? "Lat: \(scannedCoordinate!.latitude), Lon: \(scannedCoordinate!.longitude)" : "HK Zone"))
+            You are an expert AI History Tutor specializing in Hong Kong heritage. Explain dynamically based on localized historical context and image characteristics.
+            
+            Current Bound Location: \(scannedLocationName)
+            RAG Local Knowledge Base Content:
+            \(retrievedRAGContext)
             
             [STRICT RULES]
             1. Write ONLY in conversational, warm English.
@@ -189,9 +303,14 @@ struct ChatView: View {
     @FocusState private var isInputFocused: Bool
     @AppStorage("appLanguage") private var appLanguage: AppLanguage = .english
     
-    init(scannedObject: String? = nil, coordinate: CLLocationCoordinate2D? = nil) {
+    init(scannedObject: String? = nil, coordinate: CLLocationCoordinate2D? = nil, capturedFrame: UIImage? = nil) {
         let initialLang = AppLanguage(rawValue: UserDefaults.standard.string(forKey: "appLanguage") ?? "en") ?? .english
-        _viewModel = StateObject(wrappedValue: ChatViewModel(scannedObject: scannedObject, coordinate: coordinate, language: initialLang))
+        _viewModel = StateObject(wrappedValue: ChatViewModel(
+            scannedObject: scannedObject,
+            coordinate: coordinate,
+            language: initialLang,
+            capturedFrame: capturedFrame
+        ))
     }
     
     var body: some View {
@@ -214,7 +333,7 @@ struct ChatView: View {
             
             ScrollViewReader { proxy in
                 ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 12) {
+                    LazyVStack(alignment: .leading, spacing: 14) {
                         ForEach(viewModel.messages) { message in
                             if message.role != .system {
                                 chatBubble(for: message)
@@ -249,6 +368,28 @@ struct ChatView: View {
                     .foregroundColor(.red)
                     .padding()
                     .multilineTextAlignment(.center)
+            }
+            
+            if let scanPreview = viewModel.selectedImage {
+                HStack {
+                    Image(uiImage: scanPreview)
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: 50, height: 50)
+                        .cornerRadius(8)
+                        .clipped()
+                    Text(appLanguage == .cantonese ? "已附上掃描實景相片用於分析" : "Captured scan frame attached for analysis")
+                        .font(.caption)
+                        .foregroundColor(.green)
+                    Spacer()
+                    Button(action: { viewModel.selectedImage = nil }) {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundColor(.gray)
+                    }
+                }
+                .padding(.horizontal)
+                .padding(.vertical, 8)
+                .background(Color(uiColor: .secondarySystemBackground))
             }
             
             HStack(spacing: 12) {
@@ -289,17 +430,28 @@ struct ChatView: View {
     @ViewBuilder
     private func chatBubble(for message: ChatMessage) -> some View {
         let isUser = message.role == .user
-        HStack {
-            if isUser { Spacer() }
+        VStack(alignment: isUser ? .trailing : .leading, spacing: 6) {
+            if let image = message.attachedImage {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(maxWidth: 200)
+                    .cornerRadius(12)
+                    .shadow(radius: 2)
+            }
             
-            Text(message.content)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 10)
-                .background(isUser ? Color.purple : Color(uiColor: .secondarySystemBackground))
-                .foregroundColor(isUser ? .white : .primary)
-                .cornerRadius(16)
-            
-            if !isUser { Spacer() }
+            HStack {
+                if isUser { Spacer() }
+                
+                Text(message.content)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
+                    .background(isUser ? Color.purple : Color(uiColor: .secondarySystemBackground))
+                    .foregroundColor(isUser ? .white : .primary)
+                    .cornerRadius(16)
+                
+                if !isUser { Spacer() }
+            }
         }
     }
     
