@@ -106,11 +106,19 @@ class QuizViewModel: ObservableObject {
                 ? "Located near GPS Coordinates Latitude: \(targetCoordinate!.latitude), Longitude: \(targetCoordinate!.longitude)."
                 : "Located in Hong Kong."
                 
-            let languageInstruction = gameLanguage == .cantonese
-                ? "All quiz questions, options, and explanations must be generated in Traditional Chinese (廣東話/繁體中文) matching typical HK high school history curriculum."
-                : "All quiz questions, options, and explanations must be generated in warm, accessible, educational English."
+        let languageInstruction = gameLanguage == .cantonese
+                    ? """
+                    All quiz questions, options, and explanations must be generated in standard, natural Traditional Chinese (繁體中文/廣東話) matching Hong Kong cultural standards.
+                    - Do NOT translate terms literally from English into bizarre phrases (e.g. do NOT write '升級條板' or '通口半月形').
+                    - Do NOT output any Vietnamese words, French characters, or broken codes (e.g. do NOT use 'kiến').
+                    - Use common historical terms like '紅磚' (Red brick), '花崗岩' (Granite), '九廣鐵路' (Kowloon-Canton Railway).
+                    - Every single option in the "options" array must be a DISTINCT, realistic historical detail.
+                    """
+                    : """
+                    All quiz questions, options, and explanations must be generated in warm, accessible, educational English.
+                    - Every option in the "options" array must be a distinct historical answer. Do not use generic words like "Other".
+                    """
             
-            // 這裡不再提供任何 JSON 範例，改用純文字描述欄位需求，阻斷模型複製貼上的路徑
             let prompt = """
                     You are a strict, historically accurate local trivia generator. You must output ONLY a valid, parseable raw JSON array. Do not write markdown, code blocks (do not use ```json), or any conversational text. Do not output "..." or unfinished brackets.
                     
@@ -165,24 +173,19 @@ class QuizViewModel: ObservableObject {
         }
     
     private func parseAndLoadQuestions(from responseText: String) {
-            // 1. 基礎清理與 Markdown 標籤去除
             var cleanJSON = responseText
                 .replacingOccurrences(of: "```json", with: "")
                 .replacingOccurrences(of: "```", with: "")
                 .trimmingCharacters(in: .whitespacesAndNewlines)
             
-            // 2. 如果我們在 Prompt 結尾強加了 '[', 而模型直接從 '{' 開始，我們手動把它補回來[cite: 32]
             if !cleanJSON.hasPrefix("[") {
                 cleanJSON = "[" + cleanJSON
             }
             
-            // 3. 移除模型可能在結尾處產生的 "..." 或額外無效字元
             if let lastBracket = cleanJSON.lastIndex(of: "}") {
-                // 切割到最後一個大括號，並手動封閉 JSON 陣列[cite: 32]
                 cleanJSON = String(cleanJSON[...lastBracket]) + "]"
             }
             
-            // 4. 解析範圍定位[cite: 32]
             if let start = cleanJSON.firstIndex(of: "["),
                let end = cleanJSON.lastIndex(of: "]") {
                 cleanJSON = String(cleanJSON[start...end])
@@ -203,30 +206,39 @@ class QuizViewModel: ObservableObject {
             do {
                 let generatedQuestions = try JSONDecoder().decode([QuizQuestion].self, from: jsonData)
                 
-                // 雙重防禦過濾：徹底排除任何包含 "Dummy"、"placeholder"、"Insert real" 字樣的劣質/範例題目[cite: 32]
                 let filteredQuestions = generatedQuestions.filter { q in
-                    let isDummyQuestion = q.question.localizedCaseInsensitiveContains("Dummy") ||
-                                          q.question.localizedCaseInsensitiveContains("placeholder") ||
-                                          q.question.localizedCaseInsensitiveContains("Insert real")
+                    let isDummy = q.question.localizedCaseInsensitiveContains("Dummy") ||
+                                  q.question.localizedCaseInsensitiveContains("placeholder") ||
+                                  q.question.localizedCaseInsensitiveContains("Insert real")
+                    if isDummy { return false }
                     
-                    let hasDummyOptions = q.options.contains { opt in
-                        opt.localizedCaseInsensitiveContains("Dummy") ||
-                        opt.localizedCaseInsensitiveContains("placeholder") ||
-                        opt.localizedCaseInsensitiveContains("Insert real")
+                    if q.options.count != 4 { return false }
+                    
+                    let hasLazyOptions = q.options.contains { opt in
+                        let trimmed = opt.trimmingCharacters(in: .whitespacesAndNewlines)
+                        return trimmed == "其他" || trimmed == "其他選項" || trimmed.lowercased() == "other" || trimmed.isEmpty
                     }
+                    if hasLazyOptions { return false }
                     
-                    return !isDummyQuestion && !hasDummyOptions
+                    let hasGibberish = q.question.contains("kiến") ||
+                                       q.explanation.contains("kiến") ||
+                                       q.options.contains { $0.contains("kiến") }
+                    if hasGibberish { return false }
+                    
+                    if q.correctIndex < 0 || q.correctIndex > 3 { return false }
+                    
+                    return true
                 }
                 
-                if filteredQuestions.isEmpty {
+                if filteredQuestions.count < 3 {
                     throw NSError(
                         domain: "QuizError",
-                        code: 1,
-                        userInfo: [NSLocalizedDescriptionKey: "Model generated empty, dummy-only, or truncated questions."]
+                        code: 2,
+                        userInfo: [NSLocalizedDescriptionKey: "Generated questions failed quality or format validation."]
                     )
                 }
                 
-                self.questions = filteredQuestions
+                self.questions = Array(filteredQuestions.prefix(5))
                 self.currentIndex = 0
                 self.score = 0
                 self.isGameOver = false
@@ -234,8 +246,8 @@ class QuizViewModel: ObservableObject {
                 self.isLoading = false
                 self.resetTurn()
             } catch {
-                print("[Parser] JSON parsing error: \(error)")
-                self.errorMessage = "Parsing Error: \(error.localizedDescription)\nContent snippet:\n\(cleanJSON.prefix(300))"
+                print("[Parser] JSON parsing or validation error: \(error)")
+                self.errorMessage = "Quality Check Failed: Please try again.\n(Error: \(error.localizedDescription))"
                 self.isLoadingFailed = true
                 self.isLoading = false
             }
@@ -283,136 +295,155 @@ struct QuizView: View {
         ZStack {
             Color(uiColor: .systemGroupedBackground).ignoresSafeArea()
             
-            ScrollView {
-                VStack(spacing: 24) {
-                    if viewModel.isLoading {
-                        VStack(spacing: 16) {
-                            ProgressView()
-                                .scaleEffect(1.2)
-                            Text(!viewModel.isModelLoaded ? appLanguage.localizedString(for: "quiz.engineLoading") : appLanguage.localizedString(for: "quiz.loading"))
-                                .font(.headline)
-                                .foregroundColor(.secondary)
-                                .padding(.top)
-                        }
-                        .frame(minHeight: 300)
-                    } else if viewModel.isLoadingFailed {
-                        VStack(spacing: 16) {
-                            Image(systemName: "exclamationmark.triangle.fill")
-                                .font(.largeTitle)
-                                .foregroundColor(.red)
-                            Text(appLanguage.localizedString(for: "quiz.failed"))
-                                .font(.headline)
-                            if let errorMsg = viewModel.errorMessage {
-                                Text(errorMsg)
-                                    .font(.caption)
+            if appLanguage != .english {
+                VStack(spacing: 20) {
+                    Image(systemName: "globe.badge.ellipsis")
+                        .font(.system(size: 70))
+                        .foregroundColor(.orange)
+                    
+                    Text(appLanguage == .cantonese ? "功能暫未支援" : "Language Not Supported")
+                        .font(.title2)
+                        .bold()
+                    
+                    Text(appLanguage == .cantonese ? "AI 問答生成功能目前僅支援英文。請前往設定將應用程式語言切換至 English。" : "The dynamic AI quiz generator is currently only available in English. Please change your App Language in settings.")
+                        .font(.subheadline)
+                        .foregroundColor(.secondary)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 40)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                ScrollView {
+                    VStack(spacing: 24) {
+                        if viewModel.isLoading {
+                            VStack(spacing: 16) {
+                                ProgressView()
+                                    .scaleEffect(1.2)
+                                Text(!viewModel.isModelLoaded ? appLanguage.localizedString(for: "quiz.engineLoading") : appLanguage.localizedString(for: "quiz.loading"))
+                                    .font(.headline)
                                     .foregroundColor(.secondary)
-                                    .multilineTextAlignment(.center)
-                                    .padding(.horizontal, 24)
+                                    .padding(.top)
                             }
-                            Button(appLanguage.localizedString(for: "quiz.tryAgain")) {
+                            .frame(minHeight: 300)
+                        } else if viewModel.isLoadingFailed {
+                            VStack(spacing: 16) {
+                                Image(systemName: "exclamationmark.triangle.fill")
+                                    .font(.largeTitle)
+                                    .foregroundColor(.red)
+                                Text(appLanguage.localizedString(for: "quiz.failed"))
+                                    .font(.headline)
+                                if let errorMsg = viewModel.errorMessage {
+                                    Text(errorMsg)
+                                        .font(.caption)
+                                        .foregroundColor(.secondary)
+                                        .multilineTextAlignment(.center)
+                                        .padding(.horizontal, 24)
+                                }
+                                Button(appLanguage.localizedString(for: "quiz.tryAgain")) {
+                                    triggerGameGeneration()
+                                }
+                                .foregroundColor(.green)
+                                .padding()
+                            }
+                            .frame(minHeight: 300)
+                        } else if viewModel.isGameOver {
+                            GameOverView(score: viewModel.score, totalMax: viewModel.questions.count * 100, appLanguage: appLanguage) {
                                 triggerGameGeneration()
                             }
-                            .foregroundColor(.green)
-                            .padding()
-                        }
-                        .frame(minHeight: 300)
-                    } else if viewModel.isGameOver {
-                        GameOverView(score: viewModel.score, totalMax: viewModel.questions.count * 100, appLanguage: appLanguage) {
-                            triggerGameGeneration()
-                        }
-                        .onAppear {
-                            if !viewModel.isScoreSettled {
-                                userPoints += viewModel.score
-                                viewModel.isScoreSettled = true
+                            .onAppear {
+                                if !viewModel.isScoreSettled {
+                                    userPoints += viewModel.score
+                                    viewModel.isScoreSettled = true
+                                }
                             }
-                        }
-                        .frame(minHeight: 300)
-                    } else if let currentQuestion = viewModel.currentQuestion {
-                        VStack(spacing: 24) {
-                            HStack {
-                                Text(String(format: appLanguage.localizedString(for: "quiz.questionProgress"), viewModel.currentIndex + 1, viewModel.questions.count))
-                                    .font(.headline)
-                                    .foregroundColor(.secondary)
-                                Spacer()
-                                Text("\(appLanguage.localizedString(for: "quiz.score")): \(viewModel.score)")
-                                    .font(.headline)
-                                    .bold()
-                                    .foregroundColor(.green)
-                            }
-                            .padding(.horizontal)
-                            
-                            ProgressView(value: viewModel.progress)
-                                .tint(.green)
+                            .frame(minHeight: 300)
+                        } else if let currentQuestion = viewModel.currentQuestion {
+                            VStack(spacing: 24) {
+                                HStack {
+                                    Text(String(format: appLanguage.localizedString(for: "quiz.questionProgress"), viewModel.currentIndex + 1, viewModel.questions.count))
+                                        .font(.headline)
+                                        .foregroundColor(.secondary)
+                                    Spacer()
+                                    Text("\(appLanguage.localizedString(for: "quiz.score")): \(viewModel.score)")
+                                        .font(.headline)
+                                        .bold()
+                                        .foregroundColor(.green)
+                                }
                                 .padding(.horizontal)
-                            
-                            VStack(alignment: .leading, spacing: 20) {
-                                Text(currentQuestion.question)
-                                    .font(.title2)
-                                    .bold()
-                                    .multilineTextAlignment(.leading)
-                                    .fixedSize(horizontal: false, vertical: true)
                                 
-                                VStack(spacing: 12) {
-                                    ForEach(0..<currentQuestion.options.count, id: \.self) { index in
-                                        OptionButton(
-                                            text: currentQuestion.options[index],
-                                            isSelected: viewModel.selectedOptionIndex == index,
-                                            isCorrect: index == currentQuestion.correctIndex,
-                                            isSubmitted: viewModel.isAnswerSubmitted
-                                        ) {
-                                            withAnimation(.spring()) {
-                                                viewModel.selectOption(index)
+                                ProgressView(value: viewModel.progress)
+                                    .tint(.green)
+                                    .padding(.horizontal)
+                                
+                                VStack(alignment: .leading, spacing: 20) {
+                                    Text(currentQuestion.question)
+                                        .font(.title2)
+                                        .bold()
+                                        .multilineTextAlignment(.leading)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                    
+                                    VStack(spacing: 12) {
+                                        ForEach(0..<currentQuestion.options.count, id: \.self) { index in
+                                            OptionButton(
+                                                text: currentQuestion.options[index],
+                                                isSelected: viewModel.selectedOptionIndex == index,
+                                                isCorrect: index == currentQuestion.correctIndex,
+                                                isSubmitted: viewModel.isAnswerSubmitted
+                                            ) {
+                                                withAnimation(.spring()) {
+                                                    viewModel.selectOption(index)
+                                                }
                                             }
                                         }
                                     }
                                 }
-                            }
-                            .padding()
-                            .background(Color(uiColor: .systemBackground))
-                            .cornerRadius(20)
-                            .shadow(color: Color.black.opacity(0.05), radius: 10, y: 5)
-                            .padding(.horizontal)
-                            
-                            if viewModel.isAnswerSubmitted {
-                                VStack(spacing: 16) {
-                                    HStack(alignment: .top) {
-                                        Image(systemName: viewModel.selectedOptionIndex == currentQuestion.correctIndex ? "checkmark.circle.fill" : "xmark.circle.fill")
-                                            .foregroundColor(viewModel.selectedOptionIndex == currentQuestion.correctIndex ? .green : .red)
-                                            .font(.title2)
-                                        
-                                        Text(currentQuestion.explanation)
-                                            .font(.subheadline)
-                                            .foregroundColor(.secondary)
-                                            .fixedSize(horizontal: false, vertical: true)
-                                        Spacer()
-                                    }
-                                    .padding()
-                                    .background(Color(uiColor: .secondarySystemBackground))
-                                    .cornerRadius(12)
-                                    
-                                    Button(action: {
-                                        withAnimation { viewModel.nextQuestion() }
-                                    }) {
-                                        Text(viewModel.currentIndex == viewModel.questions.count - 1 ? appLanguage.localizedString(for: "quiz.finish") : appLanguage.localizedString(for: "quiz.next"))
-                                            .font(.headline)
-                                            .foregroundColor(.white)
-                                            .frame(maxWidth: .infinity)
-                                            .padding()
-                                            .background(Color.green)
-                                            .cornerRadius(16)
-                                    }
-                                }
+                                .padding()
+                                .background(Color(uiColor: .systemBackground))
+                                .cornerRadius(20)
+                                .shadow(color: Color.black.opacity(0.05), radius: 10, y: 5)
                                 .padding(.horizontal)
-                                .transition(.move(edge: .bottom).combined(with: .opacity))
+                                
+                                if viewModel.isAnswerSubmitted {
+                                    VStack(spacing: 16) {
+                                        HStack(alignment: .top) {
+                                            Image(systemName: viewModel.selectedOptionIndex == currentQuestion.correctIndex ? "checkmark.circle.fill" : "xmark.circle.fill")
+                                                .foregroundColor(viewModel.selectedOptionIndex == currentQuestion.correctIndex ? .green : .red)
+                                                .font(.title2)
+                                            
+                                            Text(currentQuestion.explanation)
+                                                .font(.subheadline)
+                                                .foregroundColor(.secondary)
+                                                .fixedSize(horizontal: false, vertical: true)
+                                            Spacer()
+                                        }
+                                        .padding()
+                                        .background(Color(uiColor: .secondarySystemBackground))
+                                        .cornerRadius(12)
+                                        
+                                        Button(action: {
+                                            withAnimation { viewModel.nextQuestion() }
+                                        }) {
+                                            Text(viewModel.currentIndex == viewModel.questions.count - 1 ? appLanguage.localizedString(for: "quiz.finish") : appLanguage.localizedString(for: "quiz.next"))
+                                                .font(.headline)
+                                                .foregroundColor(.white)
+                                                .frame(maxWidth: .infinity)
+                                                .padding()
+                                                .background(Color.green)
+                                                .cornerRadius(16)
+                                        }
+                                    }
+                                    .padding(.horizontal)
+                                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                                }
                             }
+                            .padding(.top)
                         }
-                        .padding(.top)
-                    }
-                    
-                    if isDevModeActive, let rawJSON = viewModel.rawAIResponse {
-                        developerJSONConsole(rawJSON: rawJSON)
-                            .padding(.horizontal)
-                            .padding(.bottom, 24)
+                        
+                        if isDevModeActive, let rawJSON = viewModel.rawAIResponse {
+                            developerJSONConsole(rawJSON: rawJSON)
+                                .padding(.horizontal)
+                                .padding(.bottom, 24)
+                        }
                     }
                 }
             }
@@ -420,17 +451,21 @@ struct QuizView: View {
         .navigationTitle(appLanguage.localizedString(for: "quiz.title"))
         .navigationBarTitleDisplayMode(.inline)
         .onChange(of: appLanguage) { _, newLanguage in
-            triggerGameGeneration()
+            if newLanguage == .english {
+                triggerGameGeneration()
+            }
         }
         .onChange(of: viewModel.isModelLoaded) { _, loaded in
-            if loaded { triggerGameGeneration() }
+            if loaded && appLanguage == .english { triggerGameGeneration() }
         }
         .onAppear {
-            if viewModel.isModelLoaded { triggerGameGeneration() }
+            if viewModel.isModelLoaded && appLanguage == .english { triggerGameGeneration() }
         }
     }
     
     private func triggerGameGeneration() {
+        guard appLanguage == .english else { return }
+        
         viewModel.configureLocationAndLanguage(
             topic: dynamicTopic ?? "Hong Kong Historic Structures",
             coordinate: coordinate,
