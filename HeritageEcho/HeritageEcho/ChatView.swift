@@ -224,7 +224,6 @@ class ChatViewModel: ObservableObject {
         let conversationMessages = messages.filter { $0.role != .system }
         let recentMessages = Array(conversationMessages.suffix(4))
         
-        // 1. 建立對話歷史，使用明確的區隔符與明確的結束符標記
                 let conversationHistory = recentMessages
                     .map { $0.role == .user ? "<|user|>\n\($0.content)" : "<|assistant|>\n\($0.content)" }
                     .joined(separator: "\n")
@@ -271,14 +270,11 @@ class ChatViewModel: ObservableObject {
                         await MainActor.run {
                             var cleaned = response.trimmingCharacters(in: .whitespacesAndNewlines)
                             
-                            // ======= 關鍵攔截機制：防止自問自答 =======
-                            // 定義所有可能被 AI 吐出來的幻覺標籤
                             let stopPhrases = [
                                 "<|user|>", "<|user>", "<user>", "<|assistant|>", "<|assistant>", "<assistant>",
                                 "User:", "Assistant:", "User", "Assistant", "user:", "assistant:", "\nUser", "\nAssistant"
                             ]
                             
-                            // 尋找最早出現的標籤位置，並將其後的所有內容切除
                             var earliestIndex: String.Index? = nil
                             for phrase in stopPhrases {
                                 if let range = cleaned.range(of: phrase) {
@@ -291,7 +287,6 @@ class ChatViewModel: ObservableObject {
                             if let cutIndex = earliestIndex {
                                 cleaned = String(cleaned[..<cutIndex]).trimmingCharacters(in: .whitespacesAndNewlines)
                             }
-                            // =======================================
                             
                             let fallback = self.currentLanguage.localizedString(for: "tutor.fallbackResponse")
                             let finalResponse = cleaned.isEmpty ? fallback : cleaned
