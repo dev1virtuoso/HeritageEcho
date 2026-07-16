@@ -111,28 +111,44 @@ class QuizViewModel: ObservableObject {
             : "All quiz questions, options, and explanations must be generated in warm, accessible, educational English."
         
         let prompt = """
-        You are a strict trivia quiz generator. You must output ONLY a raw JSON array matching the template. Do not write explanations outside JSON, markdown, or code blocks.
-        
-        Target Topic/Location: \(targetLocationName)
-        Location Context: \(locationDetails)
-        
-        [Language Requirement]
-        \(languageInstruction)
-        
-        [JSON Schema Template]
-        [
-          {
-            "question": "Insert Question Text Here",
-            "options": ["Option A", "Option B", "Option C", "Option D"],
-            "correctIndex": 0,
-            "explanation": "Insert descriptive historical explanation here to reinforce culture and regional roots."
-          }
-        ]
+                You are a strict, historically accurate local trivia generator. You must output ONLY a valid, parseable raw JSON array matching the structure of the example. Do not write markdown, code blocks (do not use ```json), or any conversational text.
+                
+                [CRITICAL TARGET TOPIC]
+                You MUST generate questions specifically about: "\(targetLocationName)"
+                Context: \(locationDetails)
+                Do NOT write about the Great Wall of China or any other landmark. Your entire focus is on "\(targetLocationName)".
+                
+                [Language Requirement]
+                \(languageInstruction)
 
-        Generate exactly 5 multiple-choice questions about the historical and regional significance of '\(targetLocationName)'. Ensure the keys of the JSON dictionary are strictly in English ("question", "options", "correctIndex", "explanation") but the inner values are in \(gameLanguage == .cantonese ? "Traditional Chinese" : "English").
-        
-        JSON Output:
-        """
+                [CRITICAL MODEL INSTRUCTIONS - NO LOOPS OR REPETITIONS]
+                1. Generate exactly 5 unique, diverse questions about "\(targetLocationName)". Each question must target a different real-world fact (e.g., its architecture, building materials, construction year, historical role, or local significance).
+                2. Keep all "explanation" fields extremely short—under 25 words (or 40 Chinese characters). This prevents the engine from running out of tokens and outputting broken JSON.
+                3. Do not copy the placeholder keys or values from the example below.
+                
+                [CRITICAL HISTORICAL ACCURACY]
+                1. No hallucinations. If the target is the Tsim Sha Tsui Clock Tower, it was built in 1915 out of red brick and granite as part of the Kowloon-Canton Railway terminal. It is NOT a medieval fortress, a 11th-century temple, or a Qing Dynasty base.
+                2. Keep the facts accurate and localized. Use natural phrasing (do not leak foreign machine translation words like "grupo").
+                
+                [CRITICAL CORRECT INDEX RULES]
+                1. Each question has exactly 4 options. "correctIndex" must only be 0, 1, 2, or 3.
+                2. Do NOT make the correct indices sequential (e.g., 0, 1, 2, 3, 4 is FORBIDDEN). 
+                3. Shuffle the correct index across all 5 questions so they are randomized.
+
+                [JSON Schema Template (Structure Only - DO NOT COPY CONTENT)]
+                [
+                  {
+                    "question": "Dummy Question?",
+                    "options": ["X", "Y", "Z", "W"],
+                    "correctIndex": 2,
+                    "explanation": "Dummy explanation text."
+                  }
+                ]
+
+                Generate exactly 5 multiple-choice questions about the actual historical and regional significance of "\(targetLocationName)" in the exact JSON format shown above.
+                
+                JSON Output:
+                """
         
         Task.detached(priority: .userInitiated) { [prompt, inferenceTask] in
             do {
