@@ -91,123 +91,155 @@ class QuizViewModel: ObservableObject {
     }
     
     func startDynamicGame() async {
-        guard isModelLoaded, let inferenceTask = llmInference else {
-            self.isLoadingFailed = true
-            self.isLoading = false
-            self.rawAIResponse = "Load Failed - Gemma model is not loaded."
-            return
-        }
-        
-        self.isLoading = true
-        self.isLoadingFailed = false
-        self.rawAIResponse = "Generating custom questions for \(targetLocationName)..."
-        
-        let locationDetails = targetCoordinate != nil
-            ? "Located near GPS Coordinates Latitude: \(targetCoordinate!.latitude), Longitude: \(targetCoordinate!.longitude)."
-            : "Located in Hong Kong."
+            guard isModelLoaded, let inferenceTask = llmInference else {
+                self.isLoadingFailed = true
+                self.isLoading = false
+                self.rawAIResponse = "Load Failed - Gemma model is not loaded."
+                return
+            }
             
-        let languageInstruction = gameLanguage == .cantonese
-            ? "All quiz questions, options, and explanations must be generated in Traditional Chinese (廣東話/繁體中文) matching typical HK high school history curriculum."
-            : "All quiz questions, options, and explanations must be generated in warm, accessible, educational English."
-        
-        let prompt = """
-                You are a strict, historically accurate local trivia generator. You must output ONLY a valid, parseable raw JSON array matching the structure of the example. Do not write markdown, code blocks (do not use ```json), or any conversational text.
+            self.isLoading = true
+            self.isLoadingFailed = false
+            self.rawAIResponse = "Generating custom questions for \(targetLocationName)..."
+            
+            let locationDetails = targetCoordinate != nil
+                ? "Located near GPS Coordinates Latitude: \(targetCoordinate!.latitude), Longitude: \(targetCoordinate!.longitude)."
+                : "Located in Hong Kong."
                 
-                [CRITICAL TARGET TOPIC]
-                You MUST generate questions specifically about: "\(targetLocationName)"
-                Context: \(locationDetails)
-                Do NOT write about the Great Wall of China or any other landmark. Your entire focus is on "\(targetLocationName)".
-                
-                [Language Requirement]
-                \(languageInstruction)
+            let languageInstruction = gameLanguage == .cantonese
+                ? "All quiz questions, options, and explanations must be generated in Traditional Chinese (廣東話/繁體中文) matching typical HK high school history curriculum."
+                : "All quiz questions, options, and explanations must be generated in warm, accessible, educational English."
+            
+            // 這裡不再提供任何 JSON 範例，改用純文字描述欄位需求，阻斷模型複製貼上的路徑
+            let prompt = """
+                    You are a strict, historically accurate local trivia generator. You must output ONLY a valid, parseable raw JSON array. Do not write markdown, code blocks (do not use ```json), or any conversational text. Do not output "..." or unfinished brackets.
+                    
+                    [CRITICAL TARGET TOPIC]
+                    You MUST generate questions specifically about: "\(targetLocationName)"
+                    Context: \(locationDetails)
+                    Do NOT write about any other landmark. Your entire focus is on "\(targetLocationName)".
+                    
+                    [Language Requirement]
+                    \(languageInstruction)
 
-                [CRITICAL MODEL INSTRUCTIONS - NO LOOPS OR REPETITIONS]
-                1. Generate exactly 5 unique, diverse questions about "\(targetLocationName)". Each question must target a different real-world fact (e.g., its architecture, building materials, construction year, historical role, or local significance).
-                2. Keep all "explanation" fields extremely short—under 25 words (or 40 Chinese characters). This prevents the engine from running out of tokens and outputting broken JSON.
-                3. Do not copy the placeholder keys or values from the example below.
-                
-                [CRITICAL HISTORICAL ACCURACY]
-                1. No hallucinations. If the target is the Tsim Sha Tsui Clock Tower, it was built in 1915 out of red brick and granite as part of the Kowloon-Canton Railway terminal. It is NOT a medieval fortress, a 11th-century temple, or a Qing Dynasty base.
-                2. Keep the facts accurate and localized. Use natural phrasing (do not leak foreign machine translation words like "grupo").
-                
-                [CRITICAL CORRECT INDEX RULES]
-                1. Each question has exactly 4 options. "correctIndex" must only be 0, 1, 2, or 3.
-                2. Do NOT make the correct indices sequential (e.g., 0, 1, 2, 3, 4 is FORBIDDEN). 
-                3. Shuffle the correct index across all 5 questions so they are randomized.
+                    [CRITICAL MODEL INSTRUCTIONS - NO LOOPS OR REPETITIONS]
+                    1. Generate exactly 5 unique, diverse questions about "\(targetLocationName)". Each question must target a different real-world fact (architecture, building materials, construction year, or historical role).
+                    2. Keep all "explanation" fields extremely short—under 25 words (or 40 Chinese characters). This prevents the engine from running out of tokens and outputting broken JSON.
+                    3. Do NOT use dummy names or placeholders. Do not copy the words "Insert real" or "Dummy" into the JSON. All keys must be exact, but values must be real history questions.
+                    
+                    [CRITICAL CORRECT INDEX RULES]
+                    1. Each question has exactly 4 options. "correctIndex" must only be 0, 1, 2, or 3.
+                    2. Shuffle the correct index across all 5 questions so they are randomized.
 
-                [JSON Schema Template (Structure Only - DO NOT COPY CONTENT)]
-                [
-                  {
-                    "question": "Dummy Question?",
-                    "options": ["X", "Y", "Z", "W"],
-                    "correctIndex": 2,
-                    "explanation": "Dummy explanation text."
-                  }
-                ]
+                    [JSON structure rules]
+                    Generate an array of exactly 5 JSON objects.
+                    Each object must contain these exactly 4 keys:
+                    - "question": (String) A history question.
+                    - "options": (Array of 4 Strings) Options for the question.
+                    - "correctIndex": (Integer, 0 to 3) The index of correct option.
+                    - "explanation": (String) A very brief explanation.
 
-                Generate exactly 5 multiple-choice questions about the actual historical and regional significance of "\(targetLocationName)" in the exact JSON format shown above.
-                
-                JSON Output:
-                """
-        
-        Task.detached(priority: .userInitiated) { [prompt, inferenceTask] in
-            do {
-                let responseText = try inferenceTask.generateResponse(inputText: prompt)
-                
-                await MainActor.run {
-                    self.rawAIResponse = responseText.isEmpty ? "[Received Empty String from Engine]" : responseText
-                    self.parseAndLoadQuestions(from: responseText)
-                }
-            } catch {
-                await MainActor.run {
-                    print("[MediaPipe GenAI] On-device inference error: \(error.localizedDescription)")
-                    self.errorMessage = error.localizedDescription
-                    self.isLoadingFailed = true
-                    self.isLoading = false
+                    Generate exactly 5 multiple-choice questions about the actual historical and regional significance of "\(targetLocationName)" in the exact JSON format shown above.
+                    
+                    JSON Output:
+                    [
+                    """
+            
+            Task.detached(priority: .userInitiated) { [prompt, inferenceTask] in
+                do {
+                    let responseText = try inferenceTask.generateResponse(inputText: prompt)
+                    
+                    await MainActor.run {
+                        self.rawAIResponse = responseText.isEmpty ? "[Received Empty String from Engine]" : responseText
+                        self.parseAndLoadQuestions(from: responseText)
+                    }
+                } catch {
+                    await MainActor.run {
+                        print("[MediaPipe GenAI] On-device inference error: \(error.localizedDescription)")
+                        self.errorMessage = error.localizedDescription
+                        self.isLoadingFailed = true
+                        self.isLoading = false
+                    }
                 }
             }
         }
-    }
     
     private func parseAndLoadQuestions(from responseText: String) {
-        var cleanJSON = responseText
-            .replacingOccurrences(of: "```json", with: "")
-            .replacingOccurrences(of: "```", with: "")
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-        
-        if let start = cleanJSON.firstIndex(of: "["),
-           let end = cleanJSON.lastIndex(of: "]") {
-            cleanJSON = String(cleanJSON[start...end])
-        } else {
-            self.errorMessage = "Response was not a valid JSON array."
-            self.isLoadingFailed = true
-            self.isLoading = false
-            return
+            // 1. 基礎清理與 Markdown 標籤去除
+            var cleanJSON = responseText
+                .replacingOccurrences(of: "```json", with: "")
+                .replacingOccurrences(of: "```", with: "")
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            
+            // 2. 如果我們在 Prompt 結尾強加了 '[', 而模型直接從 '{' 開始，我們手動把它補回來[cite: 32]
+            if !cleanJSON.hasPrefix("[") {
+                cleanJSON = "[" + cleanJSON
+            }
+            
+            // 3. 移除模型可能在結尾處產生的 "..." 或額外無效字元
+            if let lastBracket = cleanJSON.lastIndex(of: "}") {
+                // 切割到最後一個大括號，並手動封閉 JSON 陣列[cite: 32]
+                cleanJSON = String(cleanJSON[...lastBracket]) + "]"
+            }
+            
+            // 4. 解析範圍定位[cite: 32]
+            if let start = cleanJSON.firstIndex(of: "["),
+               let end = cleanJSON.lastIndex(of: "]") {
+                cleanJSON = String(cleanJSON[start...end])
+            } else {
+                self.errorMessage = "Response was not a valid JSON array."
+                self.isLoadingFailed = true
+                self.isLoading = false
+                return
+            }
+            
+            guard let jsonData = cleanJSON.data(using: .utf8) else {
+                self.errorMessage = "Cannot encode model text to UTF-8."
+                self.isLoadingFailed = true
+                self.isLoading = false
+                return
+            }
+            
+            do {
+                let generatedQuestions = try JSONDecoder().decode([QuizQuestion].self, from: jsonData)
+                
+                // 雙重防禦過濾：徹底排除任何包含 "Dummy"、"placeholder"、"Insert real" 字樣的劣質/範例題目[cite: 32]
+                let filteredQuestions = generatedQuestions.filter { q in
+                    let isDummyQuestion = q.question.localizedCaseInsensitiveContains("Dummy") ||
+                                          q.question.localizedCaseInsensitiveContains("placeholder") ||
+                                          q.question.localizedCaseInsensitiveContains("Insert real")
+                    
+                    let hasDummyOptions = q.options.contains { opt in
+                        opt.localizedCaseInsensitiveContains("Dummy") ||
+                        opt.localizedCaseInsensitiveContains("placeholder") ||
+                        opt.localizedCaseInsensitiveContains("Insert real")
+                    }
+                    
+                    return !isDummyQuestion && !hasDummyOptions
+                }
+                
+                if filteredQuestions.isEmpty {
+                    throw NSError(
+                        domain: "QuizError",
+                        code: 1,
+                        userInfo: [NSLocalizedDescriptionKey: "Model generated empty, dummy-only, or truncated questions."]
+                    )
+                }
+                
+                self.questions = filteredQuestions
+                self.currentIndex = 0
+                self.score = 0
+                self.isGameOver = false
+                self.isScoreSettled = false
+                self.isLoading = false
+                self.resetTurn()
+            } catch {
+                print("[Parser] JSON parsing error: \(error)")
+                self.errorMessage = "Parsing Error: \(error.localizedDescription)\nContent snippet:\n\(cleanJSON.prefix(300))"
+                self.isLoadingFailed = true
+                self.isLoading = false
+            }
         }
-        
-        guard let jsonData = cleanJSON.data(using: .utf8) else {
-            self.errorMessage = "Cannot encode model text to UTF-8."
-            self.isLoadingFailed = true
-            self.isLoading = false
-            return
-        }
-        
-        do {
-            let generatedQuestions = try JSONDecoder().decode([QuizQuestion].self, from: jsonData)
-            self.questions = generatedQuestions
-            self.currentIndex = 0
-            self.score = 0
-            self.isGameOver = false
-            self.isScoreSettled = false
-            self.isLoading = false
-            self.resetTurn()
-        } catch {
-            print("[Parser] JSON parsing error: \(error)")
-            self.errorMessage = "Parsing Error: \(error.localizedDescription)\nContent snippet:\n\(cleanJSON.prefix(150))"
-            self.isLoadingFailed = true
-            self.isLoading = false
-        }
-    }
     
     func selectOption(_ index: Int) {
         guard let currentQuestion = currentQuestion, !isAnswerSubmitted else { return }
