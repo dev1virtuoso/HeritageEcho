@@ -224,67 +224,89 @@ class ChatViewModel: ObservableObject {
         let conversationMessages = messages.filter { $0.role != .system }
         let recentMessages = Array(conversationMessages.suffix(4))
         
-        let conversationHistory = recentMessages
-            .map { $0.role == .user ? "User: \($0.content)" : "Assistant: \($0.content)" }
-            .joined(separator: "\n")
-        
+        // 1. 建立對話歷史，使用明確的區隔符與明確的結束符標記
+                let conversationHistory = recentMessages
+                    .map { $0.role == .user ? "<|user|>\n\($0.content)" : "<|assistant|>\n\($0.content)" }
+                    .joined(separator: "\n")
+                
         let formattedPrompt: String
-        if currentLanguage == .cantonese {
-            formattedPrompt = """
-            你係一個精通香港文化遺產嘅專家。必須根據所提供的物理坐標、現場相片分析同埋本地 RAG 歷史文獻，用親近、生動的廣東話向學生解答。
-            
-            當前精確定位：\(scannedLocationName)
-            RAG 本地文獻數據庫內容：
-            \(retrievedRAGContext)
-            
-            【限制】
-            1. 必須只用口語化香港廣東話作答。
-            2. 唔好輸出 ``` 等 markdown 格式代碼塊。
-            
-            對話歷史:
-            \(conversationHistory)
-            
-            Assistant:
-            """
-        } else {
-            formattedPrompt = """
-            You are an expert AI History Tutor specializing in Hong Kong heritage. Explain dynamically based on localized historical context and image characteristics.
-            
-            Current Bound Location: \(scannedLocationName)
-            RAG Local Knowledge Base Content:
-            \(retrievedRAGContext)
-            
-            [STRICT RULES]
-            1. Write ONLY in conversational, warm English.
-            2. Do NOT write markdown code blocks.
-            
-            Conversation history:
-            \(conversationHistory)
-            
-            Assistant:
-            """
-        }
+                if currentLanguage == .cantonese {
+                    formattedPrompt = """
+                    你是精通香港文化遺產的歷史導師。請根據以下資訊，用親切生動的口語化「香港廣東話」回答學生的一句問題。
+                    
+                    當前地點：\(scannedLocationName)
+                    參考文獻：\(retrievedRAGContext)
+                    
+                    【限制】
+                    1. 只寫「一句」回答，絕對不准自行編造任何 User 的問題或後續對話。
+                    2. 不要使用任何 Markdown 代碼塊或網頁標籤。
+                    
+                    歷史對話紀錄：
+                    \(conversationHistory)
+                    
+                    導師回答：
+                    """
+                } else {
+                    formattedPrompt = """
+                    You are an expert AI History Tutor specializing in Hong Kong heritage. Explain dynamically based on localized historical context.
+                    
+                    Current Bound Location: \(scannedLocationName)
+                    RAG Context: \(retrievedRAGContext)
+                    
+                    [STRICT RULES]
+                    1. Write ONLY one warm and conversational reply as the tutor.
+                    2. Do NOT write "User:" or simulate subsequent conversation.
+                    
+                    Conversation history:
+                    \(conversationHistory)
+                    
+                    Tutor Response:
+                    """
+                }
         
         Task.detached(priority: .userInitiated) {
-            do {
-                let response = try engine.generateResponse(inputText: formattedPrompt)
-                
-                await MainActor.run {
-                    let cleaned = response.trimmingCharacters(in: .whitespacesAndNewlines)
-                    let fallback = self.currentLanguage.localizedString(for: "tutor.fallbackResponse")
-                    
-                    let finalResponse = cleaned.isEmpty ? fallback : cleaned
-                    self.messages.append(ChatMessage(role: .assistant, content: finalResponse))
-                    self.isTyping = false
-                    self.isGenerating = false
+                    do {
+                        let response = try engine.generateResponse(inputText: formattedPrompt)
+                        
+                        await MainActor.run {
+                            var cleaned = response.trimmingCharacters(in: .whitespacesAndNewlines)
+                            
+                            // ======= 關鍵攔截機制：防止自問自答 =======
+                            // 定義所有可能被 AI 吐出來的幻覺標籤
+                            let stopPhrases = [
+                                "<|user|>", "<|user>", "<user>", "<|assistant|>", "<|assistant>", "<assistant>",
+                                "User:", "Assistant:", "User", "Assistant", "user:", "assistant:", "\nUser", "\nAssistant"
+                            ]
+                            
+                            // 尋找最早出現的標籤位置，並將其後的所有內容切除
+                            var earliestIndex: String.Index? = nil
+                            for phrase in stopPhrases {
+                                if let range = cleaned.range(of: phrase) {
+                                    if earliestIndex == nil || range.lowerBound < earliestIndex! {
+                                        earliestIndex = range.lowerBound
+                                    }
+                                }
+                            }
+                            
+                            if let cutIndex = earliestIndex {
+                                cleaned = String(cleaned[..<cutIndex]).trimmingCharacters(in: .whitespacesAndNewlines)
+                            }
+                            // =======================================
+                            
+                            let fallback = self.currentLanguage.localizedString(for: "tutor.fallbackResponse")
+                            let finalResponse = cleaned.isEmpty ? fallback : cleaned
+                            
+                            self.messages.append(ChatMessage(role: .assistant, content: finalResponse))
+                            self.isTyping = false
+                            self.isGenerating = false
+                        }
+                    } catch {
+                        await MainActor.run {
+                            self.handleError(self.currentLanguage == .cantonese ? "生成失敗，請重試。" : "Generation failed, please try again.")
+                            self.isGenerating = false
+                        }
+                    }
                 }
-            } catch {
-                await MainActor.run {
-                    self.handleError(self.currentLanguage == .cantonese ? "生成失敗，請重試。" : "Generation failed, please try again.")
-                    self.isGenerating = false
-                }
-            }
-        }
     }
     
     private func handleError(_ errorMessage: String) {
