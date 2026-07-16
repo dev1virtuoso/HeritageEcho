@@ -140,10 +140,76 @@ class ARCameraViewModel: NSObject, ObservableObject, CLLocationManagerDelegate {
 struct ARCameraView: View {
     @StateObject private var viewModel = ARCameraViewModel()
     @AppStorage("appLanguage") private var appLanguage: AppLanguage = .english
+    @AppStorage("userPoints") private var userPoints: Int = 350
+    
+    @State private var showInfoMenu: Bool = false
     
     var body: some View {
         ZStack(alignment: .bottom) {
             ARViewContainer(viewModel: viewModel).ignoresSafeArea()
+
+            HStack {
+                Spacer()
+                VStack {
+                    if showInfoMenu {
+                        VStack(alignment: .trailing, spacing: 14) {
+                            NavigationLink(destination: ChatView(scannedObject: HeritageConstants.clockTower.name(for: appLanguage), coordinate: HeritageConstants.clockTower.coordinate)) {
+                                HStack {
+                                    Text(appLanguage == .cantonese ? "聊天室" : "Chat View")
+                                    Image(systemName: "message.fill")
+                                }
+                                .font(.subheadline).bold()
+                                .foregroundColor(.white)
+                                .padding(.horizontal, 14).padding(.vertical, 10)
+                                .background(Color.purple.opacity(0.9))
+                                .cornerRadius(20)
+                            }
+                            
+                            NavigationLink(destination: QuizView(userPoints: $userPoints, dynamicTopic: HeritageConstants.clockTower.name(for: appLanguage), coordinate: HeritageConstants.clockTower.coordinate)) {
+                                HStack {
+                                    Text(appLanguage == .cantonese ? "文化測驗" : "Quiz View")
+                                    Image(systemName: "gamecontroller.fill")
+                                }
+                                .font(.subheadline).bold()
+                                .foregroundColor(.white)
+                                .padding(.horizontal, 14).padding(.vertical, 10)
+                                .background(Color.green.opacity(0.9))
+                                .cornerRadius(20)
+                            }
+                            
+                            NavigationLink(destination: LocationDetailView(location: HeritageConstants.clockTower, userPoints: $userPoints)) {
+                                HStack {
+                                    Text(appLanguage == .cantonese ? "更多資訊" : "More Info")
+                                    Image(systemName: "map.fill")
+                                }
+                                .font(.subheadline).bold()
+                                .foregroundColor(.white)
+                                .padding(.horizontal, 14).padding(.vertical, 10)
+                                .background(Color.blue.opacity(0.9))
+                                .cornerRadius(20)
+                            }
+                        }
+                        .padding(.bottom, 12)
+                        .transition(.opacity.combined(with: .scale(scale: 0.8, anchor: .bottomTrailing)))
+                    }
+                    
+                    Button(action: {
+                        withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
+                            showInfoMenu.toggle()
+                        }
+                    }) {
+                        Image(systemName: "info.circle.fill")
+                            .resizable()
+                            .frame(width: 50, height: 50)
+                            .foregroundColor(.white)
+                            .background(Color.black.opacity(0.6))
+                            .clipShape(Circle())
+                            .shadow(color: .black.opacity(0.3), radius: 5, x: 0, y: 4)
+                    }
+                }
+                .padding(.trailing, 20)
+            }
+            .padding(.bottom, 220)
             
             VStack(spacing: 14) {
                 VStack(spacing: 8) {

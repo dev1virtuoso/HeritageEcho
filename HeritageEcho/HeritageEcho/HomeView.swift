@@ -267,20 +267,12 @@ struct LocationDetailView: View {
                         HomeMenuCard(icon: "map.fill", title: appLanguage.localizedString(for: "loc.mapsTitle"), description: appLanguage.localizedString(for: "loc.mapsDesc"), color: .blue)
                     }
 
-                    NavigationLink(destination: TimelineSliderView(targetCoordinate: location.coordinate, locationName: location.name(for: appLanguage))) {
-                        HomeMenuCard(icon: "clock.arrow.circlepath", title: appLanguage.localizedString(for: "loc.timeTitle"), description: appLanguage.localizedString(for: "loc.timeDesc"), color: .orange)
-                    }
-
                     NavigationLink(destination: ChatView(scannedObject: location.name(for: appLanguage), coordinate: location.coordinate)) {
                         HomeMenuCard(icon: "brain.head.profile", title: appLanguage.localizedString(for: "loc.tutorTitle"), description: appLanguage.localizedString(for: "loc.tutorDesc"), color: .purple)
                     }
 
                     NavigationLink(destination: QuizView(userPoints: $userPoints, dynamicTopic: location.name(for: appLanguage))) {
                         HomeMenuCard(icon: "gamecontroller.fill", title: appLanguage.localizedString(for: "loc.quizTitle"), description: appLanguage.localizedString(for: "loc.quizDesc"), color: .green)
-                    }
-                    
-                    NavigationLink(destination: ArchitectureAnalysisView(location: location)) {
-                        HomeMenuCard(icon: "house.and.flag.fill", title: appLanguage.localizedString(for: "loc.archTitle"), description: appLanguage.localizedString(for: "loc.archDesc"), color: .red)
                     }
                 }
                 .padding(.horizontal)
