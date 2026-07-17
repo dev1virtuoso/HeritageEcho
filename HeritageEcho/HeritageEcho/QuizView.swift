@@ -552,7 +552,7 @@ struct QuizView: View {
         .toolbar {
             if isDevModeActive {
                 ToolbarItem(placement: .navigationBarTrailing) {
-                    Toggle("Hard Code", isOn: $isHardCodeMode)
+                    Toggle(appLanguage.localizedString(for: "quiz.hardCode"), isOn: $isHardCodeMode)
                         .toggleStyle(SwitchToggleStyle(tint: .orange))
                         .onChange(of: isHardCodeMode) { _, _ in
                             triggerGameGeneration()
@@ -703,4 +703,12 @@ struct QuizView: View {
             }
         }
     }
+}
+
+#Preview {
+    QuizView(
+        userPoints: .constant(0),
+        dynamicTopic: "Clock Tower",
+        coordinate: nil
+    )
 }

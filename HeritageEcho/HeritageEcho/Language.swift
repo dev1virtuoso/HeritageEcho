@@ -77,7 +77,21 @@ enum AppLanguage: String, CaseIterable, Identifiable {
             "tut.talkAI": [.english: "Talk to AI about %@", .cantonese: "同 AI 傾下關於 %@"],
             "tut.quizAI": [.english: "Take a Quiz on %@", .cantonese: "進行關於 %@ 嘅問答"],
             "tut.claim": [.english: "Finish & Claim 100 Pts", .cantonese: "完成並領取 100 分"],
-            "tut.analyzing": [.english: "Analyzing Object...", .cantonese: "正在分析物件..."]
+            "tut.analyzing": [.english: "Analyzing Object...", .cantonese: "正在分析物件..."],
+            
+            "quiz.title": [.english: "Cultural Quiz", .cantonese: "文化測驗"],
+            "quiz.completed": [.english: "Quiz Completed!", .cantonese: "挑戰完成！"],
+            "quiz.youScored": [.english: "You Scored", .cantonese: "你的得分"],
+            "quiz.playAgain": [.english: "Play Again", .cantonese: "再玩一次"],
+            "quiz.engineLoading": [.english: "Initializing local AI engine...", .cantonese: "正在初始化本地模組..."],
+            "quiz.loading": [.english: "Generating quiz questions...", .cantonese: "正在生成測驗題目..."],
+            "quiz.failed": [.english: "Failed to load quiz", .cantonese: "載入測驗失敗"],
+            "quiz.tryAgain": [.english: "Try Again", .cantonese: "重試"],
+            "quiz.questionProgress": [.english: "Question %d of %d", .cantonese: "第 %d 題，共 %d 題"],
+            "quiz.score": [.english: "Score", .cantonese: "得分"],
+            "quiz.finish": [.english: "Finish", .cantonese: "完成"],
+            "quiz.next": [.english: "Next Question", .cantonese: "下一題"],
+            "quiz.hardCode": [.english: "Hard Coded Questions", .cantonese: "預設題庫"]
         ]
         
         return localizedData[key]?[self] ?? key

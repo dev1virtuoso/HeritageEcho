@@ -137,10 +137,20 @@ class ARCameraViewModel: NSObject, ObservableObject, CLLocationManagerDelegate {
     }
 }
 
+import SwiftUI
+import RealityKit
+import ARKit
+import Vision
+import CoreLocation
+import Combine
+
+// Note: Ensure your other files (e.g., HeritageConstants, ChatView, QuizView) are in the project.
+
 struct ARCameraView: View {
     @StateObject private var viewModel = ARCameraViewModel()
     @AppStorage("appLanguage") private var appLanguage: AppLanguage = .english
     @AppStorage("userPoints") private var userPoints: Int = 350
+    @AppStorage("isDevModeActive") private var isDevModeActive: Bool = false
     
     @State private var showInfoMenu: Bool = false
     
@@ -148,6 +158,7 @@ struct ARCameraView: View {
         ZStack(alignment: .bottom) {
             ARViewContainer(viewModel: viewModel).ignoresSafeArea()
 
+            // Info Menu
             HStack {
                 Spacer()
                 VStack {
@@ -211,17 +222,21 @@ struct ARCameraView: View {
             }
             .padding(.bottom, 220)
             
+            // UI Overlay (Status & Dev Tools)
             VStack(spacing: 14) {
+                // Status Banner (Always visible)
                 VStack(spacing: 8) {
-                    Toggle(isOn: $viewModel.isDeveloperMode) {
-                        HStack {
-                            Image(systemName: "ladybug.fill")
-                            Text(appLanguage.localizedString(for: "ar.devMode"))
+                    if isDevModeActive {
+                        Toggle(isOn: $viewModel.isDeveloperMode) {
+                            HStack {
+                                Image(systemName: "ladybug.fill")
+                                Text(appLanguage.localizedString(for: "ar.devMode"))
+                            }
+                            .font(.footnote).foregroundColor(.amber)
                         }
-                        .font(.footnote).foregroundColor(.amber)
+                        .toggleStyle(SwitchToggleStyle(tint: .amber)).padding(.horizontal, 8)
+                        Divider().background(Color.white.opacity(0.2))
                     }
-                    .toggleStyle(SwitchToggleStyle(tint: .amber)).padding(.horizontal, 8)
-                    Divider().background(Color.white.opacity(0.2))
                     statusBanner
                 }
                 .padding(12).background(Color.black.opacity(0.8)).cornerRadius(16).padding(.horizontal)
@@ -233,7 +248,8 @@ struct ARCameraView: View {
                         .background(Color.red.opacity(0.85)).cornerRadius(12).padding(.horizontal)
                 }
                 
-                if viewModel.isDeveloperMode && !viewModel.isContourLocked {
+                // Dev-only Force Lock
+                if isDevModeActive && viewModel.isDeveloperMode && !viewModel.isContourLocked {
                     Button(action: { viewModel.forceLockTrigger.send() }) {
                         HStack {
                             Image(systemName: "bolt.fill")

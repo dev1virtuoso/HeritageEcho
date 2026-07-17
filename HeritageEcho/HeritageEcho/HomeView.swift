@@ -45,17 +45,6 @@ struct HeritageEchoHomeView: View {
                                     .bold()
                             }
                             Spacer()
-                            
-                            NavigationLink(destination: Text("QR Scanner & Rewards")) {
-                                HStack(spacing: 6) {
-                                    Image(systemName: "qrcode.viewfinder")
-                                    Text("\(userPoints) \(appLanguage.localizedString(for: "home.pts"))")
-                                        .bold()
-                                }
-                                .padding(.vertical, 8).padding(.horizontal, 12)
-                                .background(Color(.systemOrange).opacity(0.15))
-                                .foregroundColor(.orange).cornerRadius(20)
-                            }
                         }
                         .padding(.horizontal)
                         

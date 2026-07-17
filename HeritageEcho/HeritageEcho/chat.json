@@ -1,0 +1,322 @@
+[
+  {
+    "id": "peak_01",
+    "landmark": "The Peak Tower",
+    "question_en": "What is the architectural concept behind The Peak Tower?",
+    "question_zh": "凌霄閣的建築設計概念是什麼？",
+    "answer_en": "Designed by British architect Terry Farrell, The Peak Tower features a distinctive wok-like or semi-circular shape, symbolizing hands holding up the sky, blending modern architecture with the natural skyline.",
+    "answer_zh": "由英國建築師泰瑞·法雷爾（Terry Farrell）設計，凌霄閣採用了獨特的半圓形或「鑊」形設計，象徵雙手托起天空，將現代建築與自然天際線完美融合。"
+  },
+  {
+    "id": "peak_02",
+    "landmark": "The Peak Tower",
+    "question_en": "When did the current generation of The Peak Tower open?",
+    "question_zh": "現時這一代的凌霄閣是何時開幕的？",
+    "answer_en": "The current Peak Tower opened to the public in May 1997, just before Hong Kong's return to China, bearing witness to a monumental historical transition.",
+    "answer_zh": "現時的凌霄閣於1997年5月對外開放，恰逢香港回歸祖國前夕，見證了這一個重大的歷史過渡期。"
+  },
+  {
+    "id": "peak_03",
+    "landmark": "The Peak Tower",
+    "question_en": "What materials were primarily used to build The Peak Tower?",
+    "question_zh": "凌霄閣主要使用了什麼建築材料？",
+    "answer_en": "The structure heavily utilizes steel and glass. The large glass windows allow for panoramic views, while the steel frame provides the necessary support against typhoon-level winds.",
+    "answer_zh": "建築大量使用了鋼材和玻璃。大型玻璃窗提供了全景視野，而堅固的鋼架構則提供了抵禦颱風級強風所需的支撐力。"
+  },
+  {
+    "id": "peak_04",
+    "landmark": "The Peak Tower",
+    "question_en": "How much did the 2006 revitalization of The Peak Tower cost?",
+    "question_zh": "2006年凌霄閣的翻新工程耗資多少？",
+    "answer_en": "The extensive revitalization project in 2006 cost approximately HK$100 million, enhancing its facilities and dining options.",
+    "answer_zh": "2006年的大規模翻新工程耗資約一億港元，大大提升了其內部設施和餐飲選擇。"
+  },
+  {
+    "id": "peak_05",
+    "landmark": "The Peak Tower",
+    "question_en": "How does The Peak Tower reflect a sense of national belonging?",
+    "question_zh": "凌霄閣如何體現國家歸屬感？",
+    "answer_en": "Overlooking the Victoria Harbour, it showcases Hong Kong's prosperity as a Special Administrative Region of China, instilling pride in the nation's rapid modernization and global standing.",
+    "answer_zh": "凌霄閣俯瞰維多利亞港，展示了香港作為中國特別行政區的繁榮，讓人對國家的高速現代化和國際地位感到自豪。"
+  },
+  {
+    "id": "peak_06",
+    "landmark": "The Peak Tower",
+    "question_en": "Was there a building before the current Peak Tower?",
+    "question_zh": "在現時的凌霄閣之前，這裡有其他建築嗎？",
+    "answer_en": "Yes, the previous generation was a tower shaped like a traditional Chinese incense burner, completed in 1972 before being demolished in 1993.",
+    "answer_zh": "有的，上一代建築外觀狀似傳統的中國香爐，於1972年落成，其後於1993年被拆卸重建。"
+  },
+  {
+    "id": "peak_07",
+    "landmark": "The Peak Tower",
+    "question_en": "What is the highest viewing platform on The Peak Tower called?",
+    "question_zh": "凌霄閣最高的觀景台叫什麼名字？",
+    "answer_en": "It is called Sky Terrace 428, standing at 428 meters above sea level, offering a 360-degree panoramic view.",
+    "answer_zh": "它被稱為「凌霄閣摩天台428」，海拔高達428米，提供360度的全景視野。"
+  },
+  {
+    "id": "peak_08",
+    "landmark": "The Peak Tower",
+    "question_en": "How did the handover in 1997 affect the significance of The Peak Tower?",
+    "question_zh": "1997年回歸如何影響了凌霄閣的意義？",
+    "answer_en": "Opening just weeks before the handover, it stood as a symbol of transition, celebrating the future of Hong Kong under the 'One Country, Two Systems' framework.",
+    "answer_zh": "它在回歸前幾週開幕，成為了過渡的象徵，慶祝香港在「一國兩制」框架下的未來。"
+  },
+  {
+    "id": "peak_09",
+    "landmark": "The Peak Tower",
+    "question_en": "Why were large glass facades chosen for the tower's design?",
+    "question_zh": "為什麼凌霄閣的設計選擇了大型玻璃幕牆？",
+    "answer_en": "Glass facades were chosen to maximize natural light and eliminate visual barriers, allowing visitors to fully appreciate the world-renowned skyline of Hong Kong.",
+    "answer_zh": "選擇玻璃幕牆是為了最大化自然採光並消除視覺障礙，讓遊客能完美欣賞香港世界知名的天際線。"
+  },
+  {
+    "id": "peak_10",
+    "landmark": "The Peak Tower",
+    "question_en": "Did the structural design face any engineering challenges?",
+    "question_zh": "其結構設計有面臨過什麼工程挑戰嗎？",
+    "answer_en": "Yes, constructing a heavy, top-heavy 'wok' structure on a steep mountain peak required deep foundation anchoring and advanced wind-resistant engineering.",
+    "answer_zh": "有的，在陡峭的山峰上建造一個「頭重腳輕」的鑊形建築，需要極深的地基錨固和先進的抗風工程技術。"
+  },
+  {
+    "id": "peak_11",
+    "landmark": "The Peak Tower",
+    "question_en": "How does the architecture connect with traditional Chinese culture?",
+    "question_zh": "其建築如何與中國傳統文化連結？",
+    "answer_en": "While modern, the shape subtlely echoes a traditional Chinese bowl or 'wok', representing abundance and a gathering of fortune in Feng Shui.",
+    "answer_zh": "雖然現代，但其形狀隱約呼應了中國傳統的碗或「鑊」，在風水學中象徵著富足和聚財。"
+  },
+  {
+    "id": "peak_12",
+    "landmark": "The Peak Tower",
+    "question_en": "What role does The Peak Tower play in patriotic education today?",
+    "question_zh": "今日的凌霄閣在愛國教育中扮演什麼角色？",
+    "answer_en": "It serves as a prime viewpoint to observe the infrastructure mega-projects and urban growth connecting Hong Kong to the Greater Bay Area.",
+    "answer_zh": "它提供了一個絕佳的觀景點，讓人可以觀察到連接香港與大灣區的各項大型基建和城市發展。"
+  },
+  {
+    "id": "peak_13",
+    "landmark": "The Peak Tower",
+    "question_en": "Who funded the original construction of The Peak Tower?",
+    "question_zh": "是誰出資興建最初的凌霄閣的？",
+    "answer_en": "The development was primarily funded by The Hongkong and Shanghai Hotels, Limited, which also operates the Peak Tram.",
+    "answer_zh": "該項目主要由香港上海大酒店有限公司出資，該公司同時負責營運山頂纜車。"
+  },
+  {
+    "id": "peak_14",
+    "landmark": "The Peak Tower",
+    "question_en": "What is the primary foundation material holding the tower?",
+    "question_zh": "支撐凌霄閣的主要地基材料是什麼？",
+    "answer_en": "Reinforced concrete was heavily used for the deep foundation columns that anchor the building solidly into the granite bedrock of Victoria Peak.",
+    "answer_zh": "深層地基柱大量使用了鋼筋混凝土，將建築物牢牢固定在太平山的花崗岩基岩上。"
+  },
+  {
+    "id": "peak_15",
+    "landmark": "The Peak Tower",
+    "question_en": "How many levels does The Peak Tower have?",
+    "question_zh": "凌霄閣總共有多少層？",
+    "answer_en": "The building complex consists of seven levels, featuring dining, shopping, entertainment, and the viewing terrace.",
+    "answer_zh": "整個建築群共有七層，設有餐飲、購物、娛樂設施以及觀景台。"
+  },
+  {
+    "id": "peak_16",
+    "landmark": "The Peak Tower",
+    "question_en": "Has The Peak Tower been featured in international media?",
+    "question_zh": "凌霄閣有在國際媒體上出現過嗎？",
+    "answer_en": "Yes, its unique architecture has made it a global icon for Hong Kong, appearing in numerous films, postcards, and travel documentaries worldwide.",
+    "answer_zh": "有的，其獨特的建築使其成為香港的全球標誌，曾出現在無數的電影、明信片和全球旅遊紀錄片中。"
+  },
+  {
+    "id": "peak_17",
+    "landmark": "The Peak Tower",
+    "question_en": "Is the Peak Tower environmentally friendly?",
+    "question_zh": "凌霄閣符合環保原則嗎？",
+    "answer_en": "During its renovations, modern energy-efficient lighting and cooling systems were integrated to reduce its carbon footprint and promote sustainability.",
+    "answer_zh": "在翻新期間，建築整合了現代節能照明和冷卻系統，以減少碳足跡並促進可持續發展。"
+  },
+  {
+    "id": "peak_18",
+    "landmark": "The Peak Tower",
+    "question_en": "What famous wax museum is housed inside?",
+    "question_zh": "裡面設有哪間著名的蠟像館？",
+    "answer_en": "Madame Tussauds Hong Kong is located inside, featuring wax figures of historical Chinese leaders, celebrities, and global icons.",
+    "answer_zh": "香港杜莎夫人蠟像館設於其中，展出了多位中國歷史領袖、名人和全球偶像的蠟像。"
+  },
+  {
+    "id": "peak_19",
+    "landmark": "The Peak Tower",
+    "question_en": "What does the view from the tower signify for Hong Kong residents?",
+    "question_zh": "從凌霄閣看出去的景色對香港居民有何象徵意義？",
+    "answer_en": "It signifies resilience, relentless progress, and the collective effort of generations building a world-class city within the motherland.",
+    "answer_zh": "它象徵著韌性、不斷的進步，以及幾代人在祖國懷抱中共同建立世界級城市的集體努力。"
+  },
+  {
+    "id": "peak_20",
+    "landmark": "The Peak Tower",
+    "question_en": "Are there any historical remnants of the old tower?",
+    "question_zh": "舊凌霄閣有留下任何歷史遺跡嗎？",
+    "answer_en": "While the old building was demolished, memories and historical photographs are preserved in the Peak Tram Historical Gallery at the lower terminus.",
+    "answer_zh": "雖然舊建築已被拆除，但其回憶和歷史照片被保存在山頂纜車總站的歷史畫廊中。"
+  },
+  {
+    "id": "clock_01",
+    "landmark": "Clock Tower",
+    "question_en": "When was the Tsim Sha Tsui Clock Tower completed?",
+    "question_zh": "尖沙咀鐘樓是何時落成的？",
+    "answer_en": "The Clock Tower was completed in 1915 as part of the Kowloon-Canton Railway (KCR) terminus.",
+    "answer_zh": "鐘樓於1915年落成，是前九廣鐵路（九鐵）九龍總站的一部分。"
+  },
+  {
+    "id": "clock_02",
+    "landmark": "Clock Tower",
+    "question_en": "What architectural style does the Clock Tower represent?",
+    "question_zh": "鐘樓代表了什麼建築風格？",
+    "answer_en": "It is built in the Edwardian Classical Revival style, characterized by its elegant proportions and colonnades.",
+    "answer_zh": "它採用了愛德華時代的古典復興建築風格，以優雅的比例和柱廊為特色。"
+  },
+  {
+    "id": "clock_03",
+    "landmark": "Clock Tower",
+    "question_en": "What materials were used to construct the Clock Tower?",
+    "question_zh": "鐘樓是用什麼材料建造的？",
+    "answer_en": "The tower is constructed out of red bricks and granite, providing a striking color contrast and durable structure.",
+    "answer_zh": "鐘樓主要由紅磚和花崗岩建造，營造出鮮明的色彩對比並提供了堅固的結構。"
+  },
+  {
+    "id": "clock_04",
+    "landmark": "Clock Tower",
+    "question_en": "How tall is the Clock Tower?",
+    "question_zh": "鐘樓有多高？",
+    "answer_en": "The Clock Tower stands 44 meters tall, topped by a 7-meter lightning rod.",
+    "answer_zh": "鐘樓高44米，頂部還設有一支7米高的避雷針。"
+  },
+  {
+    "id": "clock_05",
+    "landmark": "Clock Tower",
+    "question_en": "How does the Clock Tower symbolize connection to the Mainland?",
+    "question_zh": "鐘樓如何象徵與內地的聯繫？",
+    "answer_en": "As the former terminus of the Kowloon-Canton Railway, it was the gateway connecting Hong Kong directly to Guangzhou and the vast railway network of mainland China.",
+    "answer_zh": "作為前九廣鐵路的總站，它是直接連接香港與廣州及中國內地龐大鐵路網絡的重要門戶。"
+  },
+  {
+    "id": "clock_06",
+    "landmark": "Clock Tower",
+    "question_en": "Why was the rest of the railway station demolished?",
+    "question_zh": "為什麼火車站的其他部分被拆除了？",
+    "answer_en": "The station was relocated to Hung Hom in 1975 to accommodate urban expansion. The main building was demolished in 1977, but the Clock Tower was preserved due to public petition.",
+    "answer_zh": "為了配合城市發展，車站在1975年遷往紅磡。主體建築於1977年被拆除，但由於市民請願，鐘樓得以保留。"
+  },
+  {
+    "id": "clock_07",
+    "landmark": "Clock Tower",
+    "question_en": "Is the Clock Tower a declared monument?",
+    "question_zh": "鐘樓是法定古蹟嗎？",
+    "answer_en": "Yes, the Tsim Sha Tsui Clock Tower has been a Declared Monument in Hong Kong since 1990, protected for its historical significance.",
+    "answer_zh": "是的，尖沙咀鐘樓自1990年起成為香港法定古蹟，因其重要的歷史價值而受到保護。"
+  },
+  {
+    "id": "clock_08",
+    "landmark": "Clock Tower",
+    "question_en": "Where did the original bell inside the Clock Tower come from?",
+    "question_zh": "鐘樓內原來的銅鐘是從哪裡來的？",
+    "answer_en": "The original bell was cast in the UK in 1919 and arrived in Hong Kong in 1920. It has been restored and is now exhibited inside the tower.",
+    "answer_zh": "原來的銅鐘於1919年在英國鑄造，1920年運抵香港。現已修復並在鐘樓內展出。"
+  },
+  {
+    "id": "clock_09",
+    "landmark": "Clock Tower",
+    "question_en": "How much did the Clock Tower cost to build?",
+    "question_zh": "鐘樓的建造成本是多少？",
+    "answer_en": "While exact isolated costs for the tower are rare, the entire Kowloon station complex cost hundreds of thousands of dollars at the time, a massive investment for early 20th-century infrastructure.",
+    "answer_zh": "雖然鐘樓單獨的造價難以考究，但當時整個九龍車站建築群耗資數十萬元，是20世紀初基建的巨額投資。"
+  },
+  {
+    "id": "clock_10",
+    "landmark": "Clock Tower",
+    "question_en": "Can you see battle scars on the Clock Tower?",
+    "question_zh": "鐘樓上有戰爭留下的痕跡嗎？",
+    "answer_en": "Yes, if you look closely, you can still find shrapnel marks and bullet holes on the brickwork from the Battle of Hong Kong during World War II.",
+    "answer_zh": "有的，如果仔細觀察，你仍然可以在磚牆上找到第二次世界大戰香港保衛戰期間留下的彈片痕跡和彈孔。"
+  },
+  {
+    "id": "clock_11",
+    "landmark": "Clock Tower",
+    "question_en": "What is the historical meaning of the Clock Tower for Chinese immigrants?",
+    "question_zh": "鐘樓對華人移民有何歷史意義？",
+    "answer_en": "For millions of Chinese immigrants arriving by train in the 20th century, the Clock Tower was their first sight of Hong Kong, symbolizing hope and a new beginning while remaining rooted to their homeland.",
+    "answer_zh": "對20世紀乘搭火車抵港的數百萬華人移民來說，鐘樓是他們對香港的第一印象，象徵著希望與新開始，同時亦維繫著對故鄉的根。"
+  },
+  {
+    "id": "clock_12",
+    "landmark": "Clock Tower",
+    "question_en": "How many clock faces does the tower have?",
+    "question_zh": "鐘樓共有多少個鐘面？",
+    "answer_en": "The Clock Tower features four clock faces, ensuring the time could be read from Victoria Harbour and the surrounding Kowloon areas.",
+    "answer_zh": "鐘樓設有四個鐘面，確保從維多利亞港和九龍周邊地區都能看清楚時間。"
+  },
+  {
+    "id": "clock_13",
+    "landmark": "Clock Tower",
+    "question_en": "Who funded the original clock mechanism?",
+    "question_zh": "誰資助了原來的時鐘機械裝置？",
+    "answer_en": "The installation of the clock and bell was partly funded by the public and local communities in the 1920s.",
+    "answer_zh": "時鐘和銅鐘的安裝在1920年代部分由公眾和本地社區捐款資助。"
+  },
+  {
+    "id": "clock_14",
+    "landmark": "Clock Tower",
+    "question_en": "What does the granite base represent architecturally?",
+    "question_zh": "花崗岩基座在建築上代表什麼？",
+    "answer_en": "The rusticated granite base provides a visual and structural anchor, conveying strength and permanence typical of monumental Edwardian architecture.",
+    "answer_zh": "粗琢的花崗岩基座提供了視覺和結構上的錨點，傳達了愛德華時代紀念性建築典型的力量和永恆感。"
+  },
+  {
+    "id": "clock_15",
+    "landmark": "Clock Tower",
+    "question_en": "Has the clock ever stopped working?",
+    "question_zh": "這個鐘曾經停止運作過嗎？",
+    "answer_en": "Yes, during the Japanese occupation in WWII, the clock stopped. It resumed operation shortly after the war ended.",
+    "answer_zh": "是的，在二戰日佔時期，時鐘曾經停止運作。在戰爭結束後不久便恢復了。"
+  },
+  {
+    "id": "clock_16",
+    "landmark": "Clock Tower",
+    "question_en": "How is the Clock Tower integrated into modern Tsim Sha Tsui?",
+    "question_zh": "鐘樓如何融入現代的尖沙咀？",
+    "answer_en": "It stands proudly in front of the modern Hong Kong Cultural Centre, serving as a historical anchor amidst the futuristic waterfront promenade.",
+    "answer_zh": "它巍然屹立在現代化的香港文化中心前，作為充滿未來感的海濱長廊中的歷史錨點。"
+  },
+  {
+    "id": "clock_17",
+    "landmark": "Clock Tower",
+    "question_en": "Are visitors allowed inside the Clock Tower?",
+    "question_zh": "遊客可以進入鐘樓內部嗎？",
+    "answer_en": "Generally, the interior is closed to the public to preserve the structure, but special guided tours are occasionally organized.",
+    "answer_zh": "為了保護建築，內部通常不對外開放，但偶爾會舉辦特別的導賞團。"
+  },
+  {
+    "id": "clock_18",
+    "landmark": "Clock Tower",
+    "question_en": "What happens to the Clock Tower at night?",
+    "question_zh": "晚上的鐘樓會怎樣？",
+    "answer_en": "It is beautifully illuminated with architectural lighting, making it a glowing landmark against the night sky of the Victoria Harbour.",
+    "answer_zh": "它會被建築燈光美麗地照亮，成為維多利亞港夜空下閃耀的地標。"
+  },
+  {
+    "id": "clock_19",
+    "landmark": "Clock Tower",
+    "question_en": "How does the Clock Tower foster national pride today?",
+    "question_zh": "時至今日，鐘樓如何培養國家自豪感？",
+    "answer_en": "It stands as a testament to the resilient spirit of the Chinese people through war and changing eras, anchoring the story of Hong Kong as an integral part of Chinese history.",
+    "answer_zh": "它見證了中華民族經歷戰爭和時代變遷的堅韌精神，錨定了香港作為中國歷史不可分割一部分的故事。"
+  },
+  {
+    "id": "clock_20",
+    "landmark": "Clock Tower",
+    "question_en": "What did the railway connected to the Clock Tower transport mainly?",
+    "question_zh": "連接鐘樓的鐵路主要運輸什麼？",
+    "answer_en": "Apart from passengers, it transported essential goods, mail, and cultural exchanges between Hong Kong and the Chinese mainland for decades.",
+    "answer_zh": "除了乘客之外，幾十年來它還負責在香港和中國內地之間運輸重要物資、郵件和文化交流。"
+  }
+]
