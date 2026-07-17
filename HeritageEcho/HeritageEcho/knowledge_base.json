@@ -68,8 +68,67 @@
   {
      "id": "peak_01",
     "landmark": "The Peak Tower",
-    "text_en":  ""
-    "text_zh":  ""
+    "text_en":  "The Peak Tower is a shopping complex located at Victoria Gap, near the summit of Victoria Peak on Hong Kong Island, Hong Kong. It also houses the upper terminal of the Peak Tram, a funicular railway. Both the Peak Tower and the Peak Tram are owned by the Hongkong and Shanghai Hotels group, the owner of Hong Kong's Peninsula Hotel and other properties. The tower and tram are jointly promoted by the collective branding known as The Peak."
+    "text_zh":  "山頂廣場是位於香港島太平山頂附近維多利亞峽的購物中心，同時也是山頂纜車的上站。山頂廣場和山頂纜車均由香港上海大酒店集團擁有，該集團旗下還擁有香港半島酒店及其他物業。山頂廣場和纜車以「山頂」品牌進行聯合推廣。"
+  },
+  {
+     "id": "peak_02",
+    "landmark": "The Peak Tower",
+    "text_en":  "The Peak Tower is located at an elevation of 396 m (1,299 ft), 156 m (512 ft) below the summit of Victoria Peak. Because the architects sought a design which would be prominent on the skyline but would not interrupt the natural line of the hills, they chose a site in a dip along the line of the hills, and restricted the tower's height to 428 m above sea level."
+    "text_zh":  "山頂瞭望塔位於海拔396公尺（1299英尺）處，比太平山頂峰低156公尺（512英尺）。由於建築師希望設計一座既能在天際線上引人注目，又不破壞山體自然線條的建築，因此他們選擇在山體線條的低窪處建造，並將塔的高度限制在海拔428米。"
+  },
+  {
+     "id": "peak_03",
+    "landmark": "The Peak Tower",
+    "text_en":  "The Peak Tram opened in 1888. A wooden structure was built as its first upper terminus station.The current Peak Tower is the second on the site."
+    "text_zh":  "山頂纜車於1888年開通，最初的終點站是一座木造建築。如今的山頂塔是該地第二座山頂塔。"
+  },
+  {
+     "id": "peak_04",
+    "landmark": "The Peak Tower",
+    "text_en":  "The first peak Tower was designed by Hong Kong architect Chung Wah Nan. Construction started in 1971, and it was opened to the public on 29 August 1972."
+    "text_zh":  "第一座山頂塔由香港建築師鍾華南設計，於1971年開始建造，並於1972年8月29日對外開放。"
+  },
+  {
+     "id": "peak_05",
+    "landmark": "The Peak Tower",
+    "text_en":  "The Tower Restaurant, a western restaurant, opened in the same year. It was situated on the top deck while the Peak Coffee Shop was located on the floor below. Both the upper floors were supported by two columns allowing a clear space between the upper and lower parts of the tower. This design feature has been retained in the redeveloped tower, but with quite a different shape to the upper section.On the ground floor of the building, there was a Chinese restaurant. It was open until 1981."
+    "text_zh":  "同年，西餐廳「塔樓餐廳」開業，位於頂樓；而「山頂咖啡廳」則位於下一層。塔樓的上下兩層均由兩根立柱支撐，使得塔樓上下兩部分之間留有清晰的空間。這項設計特色在重建後的塔樓中得以保留，但上層部分的形狀卻發生了顯著變化。大樓底層曾有一家中餐館，一直營業至1981年。"
+  },
+  {
+     "id": "peak_06",
+    "landmark": "The Peak Tower",
+    "text_en":  "The first tower was demolished in 1993 and a groundbreaking ceremony on the new tower was held later the same year."
+    "text_zh":  "第一座塔樓於 1993 年拆除，同年稍後舉行了新塔樓的奠基儀式。"
+  },
+  {
+     "id": "peak_07",
+    "landmark": "The Peak Tower",
+    "text_en":  "The current Peak Tower was the work of the British architect Terry Farrell, and was completed in 1997. It has seven floors with a total area of 10,400 m² (112,000 ft²) with a wok shape at the top. A viewing platform located on the third floor overlooks Victoria Harbour."
+    "text_zh":  "現今的山頂大廈由英國建築師特里·法雷爾設計，於1997年完工。大廈共有七層，總面積為10400平方公尺（112000平方英尺），頂部為炒鍋形狀。位於三樓的觀景台可以俯瞰維多利亞港。"
+  },
+  {
+     "id": "peak_08",
+    "landmark": "The Peak Tower",
+    "text_en":  "The building was altered from 2005–2006 at a cost of $100 million. The lower portion was glassed in to increase retail space, and the escalators were relocated. The Peak Tower now has eight floors with the viewing terrace relocated to the top of the building (at the top of the 'wok' shape) that overlooks both Victoria Harbour and Aberdeen (SW of the Hong Kong Island); however, severe air pollution often hinders the outlook from this venue."
+    "text_zh":  "該建築於2005年至2006年間進行了改建，耗資1億美元。底層加裝了玻璃帷幕牆以增加零售空間，自動扶梯也進行了重新佈置。如今，山頂大廈共有八層，觀景台移至頂層（位於「炒鍋」形狀建築的頂部），可俯瞰維多利亞港和香港仔（香港島西南方向）；然而，嚴重的空氣污染常常影響從此處觀賞美景。"
+  },
+  {
+     "id": "peak_09",
+    "landmark": "The Peak Tower",
+    "text_en":  "The Peak Tower, Hong Kong's No. 1 destination, also one of the most stylish architectural icons in Hong Kong. With an avant-garde design representing the epitome of modern architecture, the spectacular tower has been featured in millions of photographs and postcards across the world. Come and enjoy the fun and entertainment at the Top of Hong Kong!"
+    "text_zh":  "香港最熱門的景點－山頂廣場，也是香港最具時尚氣息的標誌性建築之一。這座氣勢恢宏的摩天大樓以其前衛的設計，堪稱現代建築的典範，出現在世界各地數百萬張照片和明信片上。快來山頂廣場，盡情享受精彩的娛樂活動吧！"
+  },
+  {
+     "id": "peak_10",
+    "landmark": "The Peak Tower",
+    "text_en":  "Inside The Peak Tower, there is a dazzling array of restaurants, shops and entertainment venues set against the beautiful backdrop of the city caters to all ages and tastes."
+    "text_zh":  "山頂廣場內匯聚了琳瑯滿目的餐廳、商店和娛樂場所，與美麗的城市景觀交相輝映，滿足各個年齡層和不同口味的需求"
+  },
+  {
+     "id": "peak_11",
+    "landmark": "The Peak Tower",
+    "text_en":  "The Peak Tower boasts the highest viewing platform - Sky Terrace 428. Standing at 428 metres above sea level, Sky Terrace 428 offers spectacular panoramic views of the vibrant city – from the stunning cityscape to the tranquility of green landscape."
+    "text_zh":  "山頂廣場還擁有香港最高的觀景平台－凌霄閣428觀景台。凌霄閣428觀景台海拔428米，可將繁華都市的壯麗全景盡收眼底－從令人嘆為觀止的城市景觀到寧靜蔥鬱的園林，無不令人心曠神怡。"
   }
-]
   
