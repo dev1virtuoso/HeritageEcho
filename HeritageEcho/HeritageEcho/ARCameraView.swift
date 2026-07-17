@@ -196,6 +196,8 @@ struct ARCameraView: View {
     @State private var showInfoMenu: Bool = false
     @State private var guideText: String = ""
     @State private var scannedLocationName: String = ""
+    @State private var pendingParagraphs: [String] = []
+    @State private var currentParagraphIndex: Int = 0
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -216,6 +218,17 @@ struct ARCameraView: View {
             }
             .padding(.bottom, 24)
         }
+        .onChange(of: viewModel.isSpeaking) { oldValue, newValue in
+            if !newValue && !pendingParagraphs.isEmpty && currentParagraphIndex < pendingParagraphs.count {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+                    speakNextParagraph()
+                }
+            } else if !newValue {
+                pendingParagraphs = []
+                currentParagraphIndex = 0
+            }
+        }
+        
         .onAppear {
             viewModel.checkSupport()
             scannedLocationName = viewModel.activeLocation.name(for: appLanguage)
@@ -488,16 +501,53 @@ struct ARCameraView: View {
 
         guard !guideText.isEmpty else { return }
 
-        let utterance = AVSpeechUtterance(string: guideText)
+        let paragraphs = guideText.components(separatedBy: "\n\n")
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+
+        if paragraphs.isEmpty {
+            let utterance = AVSpeechUtterance(string: guideText)
+            let langCode = appLanguage == .cantonese ? "zh-HK" : "en-US"
+            utterance.voice = AVSpeechSynthesisVoice(language: langCode)
+            utterance.rate = 0.48
+            utterance.pitchMultiplier = 1.0
+            utterance.volume = 0.9
+            viewModel.speechSynthesizer.speak(utterance)
+            viewModel.isSpeaking = true
+            return
+        }
+
+        pendingParagraphs = paragraphs
+        currentParagraphIndex = 0
+        speakNextParagraph()
+    }
+
+    private func speakNextParagraph() {
+        
+        guard currentParagraphIndex < pendingParagraphs.count else {
+            viewModel.isSpeaking = false
+            pendingParagraphs = []
+            currentParagraphIndex = 0
+            return
+        }
+
+        let currentText = pendingParagraphs[currentParagraphIndex]
+        let utterance = AVSpeechUtterance(string: currentText)
         let langCode = appLanguage == .cantonese ? "zh-HK" : "en-US"
         utterance.voice = AVSpeechSynthesisVoice(language: langCode)
         utterance.rate = 0.48
         utterance.pitchMultiplier = 1.0
         utterance.volume = 0.9
 
+        if currentParagraphIndex < pendingParagraphs.count - 1 {
+            utterance.postUtteranceDelay = 0.7
+        }
+
         viewModel.speechSynthesizer.speak(utterance)
         viewModel.isSpeaking = true
+        currentParagraphIndex += 1
     }
+    
 }
 
 struct ARViewContainer: UIViewRepresentable {
