@@ -137,15 +137,6 @@ class ARCameraViewModel: NSObject, ObservableObject, CLLocationManagerDelegate {
     }
 }
 
-import SwiftUI
-import RealityKit
-import ARKit
-import Vision
-import CoreLocation
-import Combine
-
-// Note: Ensure your other files (e.g., HeritageConstants, ChatView, QuizView) are in the project.
-
 struct ARCameraView: View {
     @StateObject private var viewModel = ARCameraViewModel()
     @AppStorage("appLanguage") private var appLanguage: AppLanguage = .english
@@ -158,7 +149,6 @@ struct ARCameraView: View {
         ZStack(alignment: .bottom) {
             ARViewContainer(viewModel: viewModel).ignoresSafeArea()
 
-            // Info Menu
             HStack {
                 Spacer()
                 VStack {
@@ -222,9 +212,7 @@ struct ARCameraView: View {
             }
             .padding(.bottom, 220)
             
-            // UI Overlay (Status & Dev Tools)
             VStack(spacing: 14) {
-                // Status Banner (Always visible)
                 VStack(spacing: 8) {
                     if isDevModeActive {
                         Toggle(isOn: $viewModel.isDeveloperMode) {
@@ -248,7 +236,6 @@ struct ARCameraView: View {
                         .background(Color.red.opacity(0.85)).cornerRadius(12).padding(.horizontal)
                 }
                 
-                // Dev-only Force Lock
                 if isDevModeActive && viewModel.isDeveloperMode && !viewModel.isContourLocked {
                     Button(action: { viewModel.forceLockTrigger.send() }) {
                         HStack {
@@ -624,7 +611,7 @@ class ARCoordinator: NSObject, ARSessionDelegate {
         }
     }
 }
-
+ 
 extension Color {
     static let amber = Color(red: 1.0, green: 0.75, blue: 0.0)
 }
