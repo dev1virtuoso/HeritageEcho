@@ -6,7 +6,7 @@ import Foundation
 
 struct QuizQuestion: Identifiable, Decodable {
     let id: Int
-    let location: String
+    let landmark: String
     
     let category_zh: String
     let category_en: String
@@ -24,7 +24,7 @@ struct QuizQuestion: Identifiable, Decodable {
 
     enum CodingKeys: String, CodingKey {
         case id
-        case location
+        case landmark
         case category_zh = "category_zh"
         case category_en = "category_en"
         case question_zh = "question_zh"
@@ -39,7 +39,7 @@ struct QuizQuestion: Identifiable, Decodable {
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.id = try container.decode(Int.self, forKey: .id)
-        self.location = try container.decodeIfPresent(String.self, forKey: .location) ?? "Unknown"
+        self.landmark = try container.decodeIfPresent(String.self, forKey: .landmark) ?? "Unknown"
         self.category_zh = try container.decode(String.self, forKey: .category_zh)
         self.category_en = try container.decode(String.self, forKey: .category_en)
         self.question_zh = try container.decode(String.self, forKey: .question_zh)
@@ -101,6 +101,16 @@ class QuizViewModel: ObservableObject {
     private var targetLocationName: String = "Hong Kong History"
     private var targetCoordinate: CLLocationCoordinate2D?
     private var gameLanguage: AppLanguage = .english
+    
+    private var normalizedLandmarkKey: String {
+        let name = targetLocationName.lowercased()
+        if name.contains("鐘樓") || name.contains("clock") {
+            return "Clock Tower"
+        } else if name.contains("凌霄閣") || name.contains("peak") || name.contains("山頂") {
+            return "The Peak Tower"
+        }
+        return targetLocationName
+    }
     
     var currentQuestion: QuizQuestion? {
         guard !questions.isEmpty && currentIndex < questions.count else { return nil }
@@ -247,14 +257,9 @@ class QuizViewModel: ObservableObject {
             let data = try Data(contentsOf: url)
             let allQuestions = try JSONDecoder().decode([QuizQuestion].self, from: data)
             
-            var searchLocation = "Unknown"
-            if targetLocationName.localizedCaseInsensitiveContains("Peak") {
-                searchLocation = "The Peak Tower"
-            } else if targetLocationName.localizedCaseInsensitiveContains("Clock") {
-                searchLocation = "Clock Tower"
-            }
+            let searchLocation = normalizedLandmarkKey
             
-            var filtered = allQuestions.filter { $0.location == searchLocation }
+            var filtered = allQuestions.filter { $0.landmark == searchLocation }
             
             if filtered.isEmpty {
                 filtered = allQuestions

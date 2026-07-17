@@ -1,6 +1,7 @@
 [
   {
     "id": 1,
+    "landmark": "The Peak Tower",
     "category_zh": "歷史",
     "category_en": "History",
     "question_zh": "現時的第二代凌霄閣於哪一年正式落成啟用？",
@@ -13,6 +14,7 @@
   },
   {
     "id": 2,
+    "landmark": "The Peak Tower",
     "category_zh": "歷史",
     "category_en": "History",
     "question_zh": "1993年拆卸重建前，凌霄閣原址上的第一代標誌性建築物稱稱為爐峰塔？",
@@ -25,6 +27,7 @@
   },
   {
     "id": 3,
+    "landmark": "The Peak Tower",
     "category_zh": "歷史",
     "category_en": "History",
     "question_zh": "1972年落成的第一代「爐峰塔」是由哪位著名香港本地建築師設計的？",
@@ -37,6 +40,7 @@
   },
   {
     "id": 4,
+    "landmark": "The Peak Tower",
     "category_zh": "歷史",
     "category_en": "History",
     "question_zh": "第一代「爐峰塔」在1993年被拆卸重建的主要原因是什麼？",
@@ -49,6 +53,7 @@
   },
   {
     "id": 5,
+    "landmark": "The Peak Tower",
     "category_zh": "建築",
     "category_en": "Architecture",
     "question_zh": "現時外型獨特的第二代凌霄閣是由哪位著名的英國建築師設計的？",
@@ -61,6 +66,7 @@
   },
   {
     "id": 6,
+    "landmark": "The Peak Tower",
     "category_zh": "建築",
     "category_en": "Architecture",
     "question_zh": "凌霄閣獨特的半圓弧形頂部外觀常被市民和遊客形容為什麼形狀？",
@@ -73,6 +79,7 @@
   },
   {
     "id": 7,
+    "landmark": "The Peak Tower",
     "category_zh": "建築",
     "category_en": "Architecture",
     "question_zh": "現時的凌霄閣建築內部共有多少層樓？",
@@ -85,6 +92,7 @@
   },
   {
     "id": 8,
+    "landmark": "The Peak Tower",
     "category_zh": "建築",
     "category_en": "Architecture",
     "question_zh": "現時凌霄閣的整體建築風格主要屬於哪一種？",
@@ -97,6 +105,7 @@
   },
   {
     "id": 9,
+    "landmark": "The Peak Tower",
     "category_zh": "建材",
     "category_en": "Materials",
     "question_zh": "在2005至2006年的大型翻新中，凌霄閣下半部增建了什麼材料以大幅提升透光度與店鋪可見度？",
@@ -109,6 +118,7 @@
   },
   {
     "id": 10,
+    "landmark": "The Peak Tower",
     "category_zh": "建材",
     "category_en": "Materials",
     "question_zh": "凌霄閣獨特的碗狀懸挑結構，其主體承重結構主要依賴哪種建材？",
@@ -121,6 +131,7 @@
   },
   {
     "id": 11,
+    "landmark": "The Peak Tower",
     "category_zh": "成本",
     "category_en": "Cost",
     "question_zh": "1997年落成啟用的第二代凌霄閣，其當時的建造總成本大約是多少？",
@@ -133,6 +144,7 @@
   },
   {
     "id": 12,
+    "landmark": "The Peak Tower",
     "category_zh": "成本",
     "category_en": "Cost",
     "question_zh": "凌霄閣在2005至2006年間進行的大型翻新工程，耗資了多少港幣？",
@@ -145,6 +157,7 @@
   },
   {
     "id": 13,
+    "landmark": "The Peak Tower",
     "category_zh": "成本",
     "category_en": "Cost",
     "question_zh": "凌霄閣的開發及擁有商是哪家著名的香港歷史悠久酒店集團？",
@@ -157,6 +170,7 @@
   },
   {
     "id": 14,
+    "landmark": "The Peak Tower",
     "category_zh": "成本",
     "category_en": "Cost",
     "question_zh": "1993年重建凌霄閣項目的總承建商是哪家香港本地工程集團？",
@@ -169,6 +183,7 @@
   },
   {
     "id": 15,
+    "landmark": "The Peak Tower",
     "category_zh": "國家歸屬感與本土認同",
     "category_en": "National and Community Belonging",
     "question_zh": "凌霄閣常出現在維多利亞港的宣傳照中，這對香港市民的本土認同有何重要意義？",
@@ -181,6 +196,7 @@
   },
   {
     "id": 16,
+    "landmark": "The Peak Tower",
     "category_zh": "國家歸屬感與本土認同",
     "category_en": "National and Community Belonging",
     "question_zh": "站在凌霄閣頂層觀景台可清晰俯瞰維港，天氣晴朗時更可遠眺深圳山脈，這種地緣視野對市民的國家與地理歸屬感有何幫助？",
@@ -193,6 +209,7 @@
   },
   {
     "id": 17,
+    "landmark": "The Peak Tower",
     "category_zh": "國家歸屬感與本土認同",
     "category_en": "National and Community Belonging",
     "question_zh": "第二代凌霄閣於1997年5月落成啟用，這一時間點與香港哪一歷史性重大事件高度契合，使其帶有深厚的時代交替感？",
@@ -205,6 +222,7 @@
   },
   {
     "id": 18,
+    "landmark": "The Peak Tower",
     "category_zh": "國家歸屬感與本土認同",
     "category_en": "National and Community Belonging",
     "question_zh": "「凌霄閣」的名字寓意「直上雲霄」，相較於西方殖民色彩的英文名稱「The Peak Tower」，這種命名在文化認同上有何體現？",
@@ -217,6 +235,7 @@
   },
   {
     "id": 19,
+    "landmark": "The Peak Tower",
     "category_zh": "歷史",
     "category_en": "History",
     "question_zh": "凌霄閣內設有哪一家世界知名的展館，展出多位國家領袖及傑出華人歷史人物的蠟像，增強遊客對歷史與國家人物的認識？",
@@ -229,6 +248,7 @@
   },
   {
     "id": 20,
+    "landmark": "The Peak Tower",
     "category_zh": "建築",
     "category_en": "Architecture",
     "question_zh": "凌霄閣頂層著名的戶外觀景台稱為什麼？其高度數字象徵著市民不斷攀登、積極向上的精神。",
@@ -241,6 +261,7 @@
   },
   {
     "id": 21,
+    "landmark": "Clock Tower",
     "category_zh": "歷史",
     "category_en": "History",
     "question_zh": "尖沙咀前九廣鐵路鐘樓的外部建築結構是在哪一年正式完工落成的？",
@@ -253,6 +274,7 @@
   },
   {
     "id": 22,
+    "landmark": "Clock Tower",
     "category_zh": "歷史",
     "category_en": "History",
     "question_zh": "尖沙咀鐘樓在歷史上原本是哪一個重要交通樞紐的標誌性附屬建築？",
@@ -265,6 +287,7 @@
   },
   {
     "id": 23,
+    "landmark": "Clock Tower",
     "category_zh": "歷史",
     "category_en": "History",
     "question_zh": "1978年九龍火車站大樓因鐵路搬遷而被拆卸時，鐘樓為何能免遭拆毀並得以保留？",
@@ -277,6 +300,7 @@
   },
   {
     "id": 24,
+    "landmark": "Clock Tower",
     "category_zh": "歷史",
     "category_en": "History",
     "question_zh": "尖沙咀鐘樓是在哪一年被正式評定並宣佈為香港的法定古蹟？",
@@ -289,6 +313,7 @@
   },
   {
     "id": 25,
+    "landmark": "Clock Tower",
     "category_zh": "建築",
     "category_en": "Architecture",
     "question_zh": "設計尖沙咀鐘樓和已拆卸的舊九龍火車站的，是當時在亞洲極具代表性的哪家建築師事務所？",
@@ -301,6 +326,7 @@
   },
   {
     "id": 26,
+    "landmark": "Clock Tower",
     "category_zh": "建築",
     "category_en": "Architecture",
     "question_zh": "尖沙咀鐘樓展現了西方近代哪一種經典的建築风格？",
@@ -313,6 +339,7 @@
   },
   {
     "id": 27,
+    "landmark": "Clock Tower",
     "category_zh": "建築",
     "category_en": "Architecture",
     "question_zh": "尖沙咀鐘樓（包括頂部的避雷針）的總高度大約是多少公尺？",
@@ -325,6 +352,7 @@
   },
   {
     "id": 28,
+    "landmark": "Clock Tower",
     "category_zh": "建築",
     "category_en": "Architecture",
     "question_zh": "尖沙咀鐘樓柱身四角的構造非常獨特，採用了下列哪項設計細節？",
@@ -337,6 +365,7 @@
   },
   {
     "id": 29,
+    "landmark": "Clock Tower",
     "category_zh": "建材",
     "category_en": "Materials",
     "question_zh": "尖沙咀鐘樓外牆最醒目的紅白相間效果，主要是由哪兩種主要建材構成的？",
@@ -349,6 +378,7 @@
   },
   {
     "id": 30,
+    "landmark": "Clock Tower",
     "category_zh": "建材",
     "category_en": "Materials",
     "question_zh": "在1913至1915年建造鐘樓時，其外牆所需的大部分紅磚和金屬配件是由哪裡運抵香港的？",
@@ -361,6 +391,7 @@
   },
   {
     "id": 31,
+    "landmark": "Clock Tower",
     "category_zh": "建材",
     "category_en": "Materials",
     "question_zh": "鐘樓內曾使用的、重達一噸的著名青銅鐘，是由英國哪家著名的鑄鐘廠於1919年鑄造的？",
@@ -373,6 +404,7 @@
   },
   {
     "id": 32,
+    "landmark": "Clock Tower",
     "category_zh": "成本",
     "category_en": "Cost",
     "question_zh": "1920年代安裝於鐘樓內部的青銅鐘及四面報時大鐘，其當時的採購與安裝總費用大約是多少港幣？",
@@ -385,6 +417,7 @@
   },
   {
     "id": 33,
+    "landmark": "Clock Tower",
     "category_zh": "成本",
     "category_en": "Cost",
     "question_zh": "鐘樓主體於1915年落成，但報時大鐘因國際物資中斷及資金問題推遲至1920年才運抵。當時延誤的主主主因是什麼？",
@@ -397,6 +430,7 @@
   },
   {
     "id": 34,
+    "landmark": "Clock Tower",
     "category_zh": "成本",
     "category_en": "Cost",
     "question_zh": "根據香港特區政府建築署的近代特別維修工程資料，尖沙咀前九廣鐵路鐘樓維修工程的預算工程費用範圍大約是多少？",
@@ -409,6 +443,7 @@
   },
   {
     "id": 35,
+    "landmark": "Clock Tower",
     "category_zh": "國家歸屬感與本土認同",
     "category_en": "National and Community Belonging",
     "question_zh": "對於老一輩香港市民而言，尖沙咀鐘樓旁的火車站是他們攜帶物資乘車返回內地探親的起點，這為鐘樓賦予了怎樣的情感與國家認同？",
@@ -421,6 +456,7 @@
   },
   {
     "id": 36,
+    "landmark": "Clock Tower",
     "category_zh": "國家歸屬感與本土認同",
     "category_en": "National and Community Belonging",
     "question_zh": "1970年代香港市民發起請願，成功從殖民地政府手中保護並留存了鐘樓。這一事件在香港文化史上有何深遠意義？",
@@ -433,6 +469,7 @@
   },
   {
     "id": 37,
+    "landmark": "Clock Tower",
     "category_zh": "國家歸屬感與本土認同",
     "category_en": "National and Community Belonging",
     "question_zh": "九廣鐵路（香港段與華段）通車使九龍直通廣州乃至全國鐵路網。鐘樓作為終點站，在國家地理和經濟版圖中象徵著什麼？",
@@ -445,6 +482,7 @@
   },
   {
     "id": 38,
+    "landmark": "Clock Tower",
     "category_zh": "國家歸屬感與本土認同",
     "category_en": "National and Community Belonging",
     "question_zh": "尖沙咀鐘樓曾見證日軍侵華時在火車站廣場的操練，以及戰後大批內地移民抵港開拓新生活的歷史。這如何強化其在市民心中的地位？",
@@ -457,6 +495,7 @@
   },
   {
     "id": 39,
+    "landmark": "Clock Tower",
     "category_zh": "建材",
     "category_en": "Materials",
     "question_zh": "鐘樓所使用的外牆清水紅磚（Fair-faced red bricks）在西方近代常用於非特權階級的大學，這種建材選擇對香港公共建築有何啟示？",
@@ -469,6 +508,7 @@
   },
   {
     "id": 40,
+    "landmark": "Clock Tower",
     "category_zh": "歷史",
     "category_en": "History",
     "question_zh": "2010年，鐘樓的青銅鐘在九廣鐵路通車百周年之際重回鐘樓展示，這對公眾的歷史與家國記憶有何凝聚作用？",
