@@ -4,8 +4,6 @@ import MediaPipeTasksGenAI
 import CoreLocation
 import NaturalLanguage
 
-// MARK: - Models
-
 struct ChatMessage: Identifiable, Equatable {
     let id = UUID()
     let role: MessageRole
@@ -43,8 +41,6 @@ struct EmbeddedKnowledge {
     let cantoneseVector: [Double]?
 }
 
-// MARK: - ViewModel
-
 @MainActor
 class ChatViewModel: ObservableObject {
     @Published var messages: [ChatMessage] = []
@@ -54,7 +50,6 @@ class ChatViewModel: ObservableObject {
     @Published var isModelLoaded: Bool = false
     @Published var selectedImage: UIImage? = nil
     
-    // Expose filtered questions for the Auxiliary Input UI
     @Published var availableQuestions: [QuestionBankEntry] = []
     
     private var llmInference: LlmInference?
@@ -65,7 +60,7 @@ class ChatViewModel: ObservableObject {
     private var currentLanguage: AppLanguage
 
     private var vectorDatabase: [EmbeddedKnowledge] = []
-    private var allQuestionBank: [QuestionBankEntry] = [] // For hard code suggestions & exact matching
+    private var allQuestionBank: [QuestionBankEntry] = []
     
     init(scannedObject: String? = nil, coordinate: CLLocationCoordinate2D? = nil, language: AppLanguage = .english, capturedFrame: UIImage? = nil) {
         self.scannedLocationName = scannedObject ?? "Hong Kong Historic Buildings"
@@ -155,7 +150,6 @@ class ChatViewModel: ObservableObject {
             
             self.allQuestionBank = entries
             
-            // Filter questions by current scanned location for the Auxiliary Input UI
             self.availableQuestions = entries.filter { $0.landmark == self.scannedLocationName }
             
             let enEmbedding = NLEmbedding.sentenceEmbedding(for: .english)
@@ -220,7 +214,6 @@ class ChatViewModel: ObservableObject {
     private func getHardCodeAnswer(for query: String) -> String {
         let normalizedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         
-        // Exact match preference
         if let exactMatch = allQuestionBank.first(where: {
             $0.questionEn.lowercased() == normalizedQuery ||
             $0.questionZh == query
@@ -228,7 +221,6 @@ class ChatViewModel: ObservableObject {
             return currentLanguage == .cantonese ? exactMatch.answerZh : exactMatch.answerEn
         }
         
-        // Semantic fallback
         let ragContext = retrieveLocalRAGContext(for: query)
         if !ragContext.isEmpty && !ragContext.contains("暫無") && !ragContext.contains("No exact match") {
             return ragContext
@@ -257,7 +249,6 @@ class ChatViewModel: ObservableObject {
         isTyping = true
         self.selectedImage = nil
         
-        // Hard Code Mode
         if isHardCodeMode {
             let finalResponse = getHardCodeAnswer(for: textToSend)
             try? await Task.sleep(nanoseconds: 600_000_000)
@@ -270,7 +261,6 @@ class ChatViewModel: ObservableObject {
             return
         }
         
-        // Normal AI Mode
         let retrievedRAGContext = retrieveLocalRAGContext(for: textToSend)
         let conversationMessages = messages.filter { $0.role != .system }
         let recentMessages = Array(conversationMessages.suffix(4))
@@ -373,8 +363,6 @@ class ChatViewModel: ObservableObject {
     }
 }
 
-// MARK: - View
-
 struct ChatView: View {
     @StateObject private var viewModel: ChatViewModel
     @FocusState private var isInputFocused: Bool
@@ -395,7 +383,6 @@ struct ChatView: View {
     
     var body: some View {
         VStack(spacing: 0) {
-            // Header Settings
             VStack(spacing: 0) {
                 HStack {
                     Text(appLanguage.localizedString(for: "tutor.languageLabel"))
@@ -514,7 +501,6 @@ struct ChatView: View {
                 .background(Color(uiColor: .systemBackground))
             }
             
-            // Bottom Input Field
             HStack(spacing: 12) {
                 TextField(
                     appLanguage.localizedString(for: "tutor.placeholder"),
@@ -526,7 +512,6 @@ struct ChatView: View {
                 .cornerRadius(16)
                 .focused($isInputFocused)
                 
-                // Hard Code Mode Suggestions Arrow
                 if isHardCodeMode {
                     Menu {
                         ForEach(viewModel.sampleQuestions) { question in
