@@ -4,6 +4,8 @@ import MediaPipeTasksGenAI
 import CoreLocation
 import NaturalLanguage
 
+// MARK: - Models
+
 struct ChatMessage: Identifiable, Equatable {
     let id = UUID()
     let role: MessageRole
@@ -17,25 +19,31 @@ struct ChatMessage: Identifiable, Equatable {
     }
 }
 
-struct KnowledgeEntry: Codable, Identifiable {
+struct QuestionBankEntry: Codable, Identifiable {
     let id: String
     let landmark: String
-    let textEn: String
-    let textZh: String
+    let questionEn: String
+    let questionZh: String
+    let answerEn: String
+    let answerZh: String
     
     enum CodingKeys: String, CodingKey {
         case id
         case landmark
-        case textEn = "text_en"
-        case textZh = "text_zh"
+        case questionEn = "question_en"
+        case questionZh = "question_zh"
+        case answerEn = "answer_en"
+        case answerZh = "answer_zh"
     }
 }
 
 struct EmbeddedKnowledge {
-    let entry: KnowledgeEntry
+    let entry: QuestionBankEntry
     let englishVector: [Double]?
     let cantoneseVector: [Double]?
 }
+
+// MARK: - ViewModel
 
 @MainActor
 class ChatViewModel: ObservableObject {
@@ -46,6 +54,9 @@ class ChatViewModel: ObservableObject {
     @Published var isModelLoaded: Bool = false
     @Published var selectedImage: UIImage? = nil
     
+    // Expose filtered questions for the Auxiliary Input UI
+    @Published var availableQuestions: [QuestionBankEntry] = []
+    
     private var llmInference: LlmInference?
     private var isGenerating = false
     
@@ -54,6 +65,7 @@ class ChatViewModel: ObservableObject {
     private var currentLanguage: AppLanguage
 
     private var vectorDatabase: [EmbeddedKnowledge] = []
+    private var allQuestionBank: [QuestionBankEntry] = [] // For hard code suggestions & exact matching
     
     init(scannedObject: String? = nil, coordinate: CLLocationCoordinate2D? = nil, language: AppLanguage = .english, capturedFrame: UIImage? = nil) {
         self.scannedLocationName = scannedObject ?? "Hong Kong Historic Buildings"
@@ -132,27 +144,30 @@ class ChatViewModel: ObservableObject {
     }
     
     private func loadKnowledgeDatabase() {
-        let rawJSON = """
-        [
-          {
-            "id": "tst_clock_tower_01",
-            "landmark": "Tsim Sha Tsui Clock Tower",
-            "text_en": "The Tsim Sha Tsui Clock Tower was completed in 1915 as part of the Kowloon-Canton Railway terminal. It stands 44 meters tall.",
-            "text_zh": "尖沙咀鐘樓喺1915年落成，係前九廣鐵路火車總站嘅一部分。鐘樓高44米，用紅磚同花崗岩起成。"
-          }
-        ]
-        """
+        guard let url = Bundle.main.url(forResource: "chat", withExtension: "json") else {
+            print("Failed to locate chat.json in bundle.")
+            return
+        }
         
-        guard let data = rawJSON.data(using: .utf8) else { return }
         do {
-            let entries = try JSONDecoder().decode([KnowledgeEntry].self, from: data)
+            let data = try Data(contentsOf: url)
+            let entries = try JSONDecoder().decode([QuestionBankEntry].self, from: data)
+            
+            self.allQuestionBank = entries
+            
+            // Filter questions by current scanned location for the Auxiliary Input UI
+            self.availableQuestions = entries.filter { $0.landmark == self.scannedLocationName }
             
             let enEmbedding = NLEmbedding.sentenceEmbedding(for: .english)
             let zhEmbedding = NLEmbedding.sentenceEmbedding(for: .simplifiedChinese) ?? NLEmbedding.sentenceEmbedding(for: .english)
             
             self.vectorDatabase = entries.map { entry in
-                let enVector = enEmbedding?.vector(for: entry.textEn)
-                let zhVector = zhEmbedding?.vector(for: entry.textZh)
+                let combinedEn = "\(entry.questionEn) \(entry.answerEn)"
+                let combinedZh = "\(entry.questionZh) \(entry.answerZh)"
+                
+                let enVector = enEmbedding?.vector(for: combinedEn)
+                let zhVector = zhEmbedding?.vector(for: combinedZh)
+                
                 return EmbeddedKnowledge(entry: entry, englishVector: enVector, cantoneseVector: zhVector)
             }
         } catch {
@@ -185,11 +200,11 @@ class ChatViewModel: ObservableObject {
         }
         
         if let match = bestMatch, highestSimilarity > 0.35 {
-            return currentLanguage == .cantonese ? match.entry.textZh : match.entry.textEn
+            return currentLanguage == .cantonese ? match.entry.answerZh : match.entry.answerEn
         }
         
         return currentLanguage == .cantonese
-            ? "本地歷史文獻：此建築採用花崗岩以及磚紅構造，具備深厚的香港本地二十世紀歷史底蘊。"
+            ? "本地歷史文獻：此建築具備深厚的香港本地二十世紀歷史底蘊。"
             : "Local RAG Context: This historical structure has deep significance dating back to early 20th-century development in Hong Kong."
     }
     
@@ -202,13 +217,37 @@ class ChatViewModel: ObservableObject {
         return dotProduct / (magnitudeA * magnitudeB)
     }
     
-    func sendMessage() async {
+    private func getHardCodeAnswer(for query: String) -> String {
+        let normalizedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        
+        // Exact match preference
+        if let exactMatch = allQuestionBank.first(where: {
+            $0.questionEn.lowercased() == normalizedQuery ||
+            $0.questionZh == query
+        }) {
+            return currentLanguage == .cantonese ? exactMatch.answerZh : exactMatch.answerEn
+        }
+        
+        // Semantic fallback
+        let ragContext = retrieveLocalRAGContext(for: query)
+        if !ragContext.isEmpty && !ragContext.contains("暫無") && !ragContext.contains("No exact match") {
+            return ragContext
+        }
+        
+        return currentLanguage == .cantonese
+            ? "【硬編碼模式】暫無精準匹配資料，請試用下面嘅建議問題。"
+            : "[Hard Code Mode] No exact match. Please use the suggested questions below."
+    }
+    
+    func sendMessage(isHardCodeMode: Bool) async {
         let textToSend = inputText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !textToSend.isEmpty, !isGenerating else { return }
         
-        guard isModelLoaded, let engine = llmInference else {
-            handleError(currentLanguage.localizedString(for: "tutor.modelLoading"))
-            return
+        if !isHardCodeMode {
+            guard isModelLoaded, let engine = llmInference else {
+                handleError(currentLanguage.localizedString(for: "tutor.modelLoading"))
+                return
+            }
         }
         
         isGenerating = true
@@ -216,96 +255,110 @@ class ChatViewModel: ObservableObject {
         messages.append(userMsg)
         inputText = ""
         isTyping = true
-
         self.selectedImage = nil
         
-        let retrievedRAGContext = retrieveLocalRAGContext(for: textToSend)
+        // Hard Code Mode
+        if isHardCodeMode {
+            let finalResponse = getHardCodeAnswer(for: textToSend)
+            try? await Task.sleep(nanoseconds: 600_000_000)
+            
+            await MainActor.run {
+                self.messages.append(ChatMessage(role: .assistant, content: finalResponse))
+                self.isTyping = false
+                self.isGenerating = false
+            }
+            return
+        }
         
+        // Normal AI Mode
+        let retrievedRAGContext = retrieveLocalRAGContext(for: textToSend)
         let conversationMessages = messages.filter { $0.role != .system }
         let recentMessages = Array(conversationMessages.suffix(4))
         
-                let conversationHistory = recentMessages
-                    .map { $0.role == .user ? "<|user|>\n\($0.content)" : "<|assistant|>\n\($0.content)" }
-                    .joined(separator: "\n")
+        let conversationHistory = recentMessages
+            .map { $0.role == .user ? "<|user|>\n\($0.content)" : "<|assistant|>\n\($0.content)" }
+            .joined(separator: "\n")
                 
         let formattedPrompt: String
-                if currentLanguage == .cantonese {
-                    formattedPrompt = """
-                    你是精通香港文化遺產的歷史導師。請根據以下資訊，用親切生動的口語化「香港廣東話」回答學生的一句問題。
-                    
-                    當前地點：\(scannedLocationName)
-                    參考文獻：\(retrievedRAGContext)
-                    
-                    【限制】
-                    1. 只寫「一句」回答，絕對不准自行編造任何 User 的問題或後續對話。
-                    2. 不要使用任何 Markdown 代碼塊或網頁標籤。
-                    
-                    歷史對話紀錄：
-                    \(conversationHistory)
-                    
-                    導師回答：
-                    """
-                } else {
-                    formattedPrompt = """
-                    You are an expert AI History Tutor specializing in Hong Kong heritage. Explain dynamically based on localized historical context.
-                    
-                    Current Bound Location: \(scannedLocationName)
-                    RAG Context: \(retrievedRAGContext)
-                    
-                    [STRICT RULES]
-                    1. Write ONLY one warm and conversational reply as the tutor.
-                    2. Do NOT write "User:" or simulate subsequent conversation.
-                    
-                    Conversation history:
-                    \(conversationHistory)
-                    
-                    Tutor Response:
-                    """
-                }
+        if currentLanguage == .cantonese {
+            formattedPrompt = """
+            你是精通香港文化遺產的歷史導師。請根據以下資訊，用親切生動的口語化「香港廣東話」回答學生的一句問題。
+            
+            當前地點：\(scannedLocationName)
+            參考文獻：\(retrievedRAGContext)
+            
+            【限制】
+            1. 只寫「一句」回答，絕對不准自行編造任何 User 的問題或後續對話。
+            2. 不要使用任何 Markdown 代碼塊或網頁標籤。
+            
+            歷史對話紀錄：
+            \(conversationHistory)
+            
+            導師回答：
+            """
+        } else {
+            formattedPrompt = """
+            You are an expert AI History Tutor specializing in Hong Kong heritage. Explain dynamically based on localized historical context.
+            
+            Current Bound Location: \(scannedLocationName)
+            RAG Context: \(retrievedRAGContext)
+            
+            [STRICT RULES]
+            1. Write ONLY one warm and conversational reply as the tutor.
+            2. Do NOT write "User:" or simulate subsequent conversation.
+            
+            Conversation history:
+            \(conversationHistory)
+            
+            Tutor Response:
+            """
+        }
+        
+        guard let engine = llmInference else { return }
         
         Task.detached(priority: .userInitiated) {
-                    do {
-                        let response = try engine.generateResponse(inputText: formattedPrompt)
-                        
-                        await MainActor.run {
-                            var cleaned = response.trimmingCharacters(in: .whitespacesAndNewlines)
-                            
-                            let stopPhrases = [
-                                "<|user|>", "<|user>", "<user>", "<|assistant|>", "<|assistant>", "<assistant>",
-                                "User:", "Assistant:", "User", "Assistant", "user:", "assistant:", "\nUser", "\nAssistant"
-                            ]
-                            
-                            var earliestIndex: String.Index? = nil
-                            for phrase in stopPhrases {
-                                if let range = cleaned.range(of: phrase) {
-                                    if earliestIndex == nil || range.lowerBound < earliestIndex! {
-                                        earliestIndex = range.lowerBound
-                                    }
-                                }
+            do {
+                let response = try engine.generateResponse(inputText: formattedPrompt)
+                
+                await MainActor.run {
+                    var cleaned = response.trimmingCharacters(in: .whitespacesAndNewlines)
+                    
+                    let stopPhrases = [
+                        "<|user|>", "<|user>", "<user>", "<|assistant|>", "<|assistant>", "<assistant>",
+                        "User:", "Assistant:", "User", "Assistant", "user:", "assistant:", "\nUser", "\nAssistant"
+                    ]
+                    
+                    var earliestIndex: String.Index? = nil
+                    for phrase in stopPhrases {
+                        if let range = cleaned.range(of: phrase) {
+                            if earliestIndex == nil || range.lowerBound < earliestIndex! {
+                                earliestIndex = range.lowerBound
                             }
-                            
-                            if let cutIndex = earliestIndex {
-                                cleaned = String(cleaned[..<cutIndex]).trimmingCharacters(in: .whitespacesAndNewlines)
-                            }
-                            
-                            let fallback = self.currentLanguage.localizedString(for: "tutor.fallbackResponse")
-                            let finalResponse = cleaned.isEmpty ? fallback : cleaned
-                            
-                            self.messages.append(ChatMessage(role: .assistant, content: finalResponse))
-                            self.isTyping = false
-                            self.isGenerating = false
-                        }
-                    } catch {
-                        await MainActor.run {
-                            self.handleError(self.currentLanguage == .cantonese ? "生成失敗，請重試。" : "Generation failed, please try again.")
-                            self.isGenerating = false
                         }
                     }
+                    
+                    if let cutIndex = earliestIndex {
+                        cleaned = String(cleaned[..<cutIndex]).trimmingCharacters(in: .whitespacesAndNewlines)
+                    }
+                    
+                    let fallback = self.currentLanguage.localizedString(for: "tutor.fallbackResponse")
+                    let finalResponse = cleaned.isEmpty ? fallback : cleaned
+                    
+                    self.messages.append(ChatMessage(role: .assistant, content: finalResponse))
+                    self.isTyping = false
+                    self.isGenerating = false
                 }
+            } catch {
+                await MainActor.run {
+                    self.handleError(self.currentLanguage == .cantonese ? "生成失敗，請重試。" : "Generation failed, please try again.")
+                    self.isGenerating = false
+                }
+            }
+        }
     }
     
     private func handleError(_ errorMessage: String) {
-        messages.append(ChatMessage(role: .assistant, content: "\(errorMessage)"))
+        messages.append(ChatMessage(role: .assistant, content: errorMessage))
         isTyping = false
     }
     
@@ -313,12 +366,22 @@ class ChatViewModel: ObservableObject {
         self.currentLanguage = newLanguage
         setupSystemAndWelcomeMessages()
     }
+    
+    var sampleQuestions: [QuestionBankEntry] {
+        let filtered = allQuestionBank.filter { $0.landmark == scannedLocationName }
+        return filtered.isEmpty ? Array(allQuestionBank.prefix(6)) : Array(filtered.prefix(8))
+    }
 }
+
+// MARK: - View
 
 struct ChatView: View {
     @StateObject private var viewModel: ChatViewModel
     @FocusState private var isInputFocused: Bool
     @AppStorage("appLanguage") private var appLanguage: AppLanguage = .english
+    
+    @AppStorage("isDevModeActive") private var isDevMode: Bool = false
+    @AppStorage("isHardCodeMode") private var isHardCodeMode: Bool = false
     
     init(scannedObject: String? = nil, coordinate: CLLocationCoordinate2D? = nil, capturedFrame: UIImage? = nil) {
         let initialLang = AppLanguage(rawValue: UserDefaults.standard.string(forKey: "appLanguage") ?? "en") ?? .english
@@ -332,20 +395,35 @@ struct ChatView: View {
     
     var body: some View {
         VStack(spacing: 0) {
-            HStack {
-                Text(appLanguage.localizedString(for: "tutor.languageLabel"))
-                    .font(.subheadline)
-                    .foregroundColor(.secondary)
-                Spacer()
-                Picker("Language", selection: $appLanguage) {
-                    ForEach(AppLanguage.allCases) { lang in
-                        Text(lang.displayName).tag(lang)
+            // Header Settings
+            VStack(spacing: 0) {
+                HStack {
+                    Text(appLanguage.localizedString(for: "tutor.languageLabel"))
+                        .font(.subheadline)
+                        .foregroundColor(.secondary)
+                    Spacer()
+                    Picker("Language", selection: $appLanguage) {
+                        ForEach(AppLanguage.allCases) { lang in
+                            Text(lang.displayName).tag(lang)
+                        }
                     }
+                    .pickerStyle(.segmented)
+                    .frame(width: 150)
                 }
-                .pickerStyle(.segmented)
-                .frame(width: 150)
+                .padding()
+                
+                if isDevMode {
+                    HStack {
+                        Image(systemName: "ladybug.fill")
+                            .foregroundColor(.red)
+                        Toggle("Hard Code Mode (Bypass LLM)", isOn: $isHardCodeMode)
+                            .font(.caption)
+                            .tint(.red)
+                    }
+                    .padding(.horizontal)
+                    .padding(.bottom, 8)
+                }
             }
-            .padding()
             .background(Color(uiColor: .secondarySystemGroupedBackground))
             
             ScrollViewReader { proxy in
@@ -409,6 +487,34 @@ struct ChatView: View {
                 .background(Color(uiColor: .secondarySystemBackground))
             }
             
+            if !viewModel.availableQuestions.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(viewModel.availableQuestions) { question in
+                            Button(action: {
+                                viewModel.inputText = appLanguage == .cantonese ? question.questionZh : question.questionEn
+                                isInputFocused = false
+                                Task {
+                                    await viewModel.sendMessage(isHardCodeMode: isHardCodeMode)
+                                }
+                            }) {
+                                Text(appLanguage == .cantonese ? question.questionZh : question.questionEn)
+                                    .font(.caption)
+                                    .padding(.horizontal, 14)
+                                    .padding(.vertical, 8)
+                                    .background(Color.purple.opacity(0.1))
+                                    .foregroundColor(.purple)
+                                    .cornerRadius(16)
+                            }
+                        }
+                    }
+                    .padding(.horizontal)
+                    .padding(.vertical, 8)
+                }
+                .background(Color(uiColor: .systemBackground))
+            }
+            
+            // Bottom Input Field
             HStack(spacing: 12) {
                 TextField(
                     appLanguage.localizedString(for: "tutor.placeholder"),
@@ -420,10 +526,33 @@ struct ChatView: View {
                 .cornerRadius(16)
                 .focused($isInputFocused)
                 
+                // Hard Code Mode Suggestions Arrow
+                if isHardCodeMode {
+                    Menu {
+                        ForEach(viewModel.sampleQuestions) { question in
+                            Button {
+                                let qText = appLanguage == .cantonese ? question.questionZh : question.questionEn
+                                viewModel.inputText = qText
+                                isInputFocused = false
+                                Task {
+                                    await viewModel.sendMessage(isHardCodeMode: true)
+                                }
+                            } label: {
+                                Text(appLanguage == .cantonese ? question.questionZh : question.questionEn)
+                            }
+                        }
+                    } label: {
+                        Image(systemName: "chevron.down.circle.fill")
+                            .foregroundColor(.purple)
+                            .font(.title3)
+                            .padding(8)
+                    }
+                }
+                
                 Button(action: {
                     isInputFocused = false
                     Task {
-                        await viewModel.sendMessage()
+                        await viewModel.sendMessage(isHardCodeMode: isHardCodeMode)
                     }
                 }) {
                     Image(systemName: "paperplane.fill")
@@ -441,6 +570,11 @@ struct ChatView: View {
         .navigationBarTitleDisplayMode(.inline)
         .onChange(of: appLanguage) { _, newLanguage in
             viewModel.updateLanguage(to: newLanguage)
+        }
+        .onAppear {
+            if isDevMode && !isHardCodeMode {
+                isHardCodeMode = true
+            }
         }
     }
     
@@ -481,4 +615,8 @@ struct ChatView: View {
             }
         }
     }
+}
+
+#Preview {
+    ChatView()
 }
