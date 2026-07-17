@@ -2,10 +2,37 @@
   {
     "id": "tst_clock_tower_01",
     "landmark": "Tsim Sha Tsui Clock Tower",
-    "text_en": "The Clock Tower is located on the southern shore of Tsim Sha Tsui, Kowloon "
+    "text_en": "The Tsim Sha Tsui Clock Tower was completed in 1915 as part of the Kowloon-Canton Railway terminal. It stands 44 meters tall.",
+    "text_zh": "尖沙咀鐘樓喺1915年落成，係前九廣鐵路火車總站嘅一部分。鐘樓高44米，用紅磚同花崗岩起成。"
+  },
+  {
+    "id": "tst_clock_tower_02",
+    "landmark": "Tsim Sha Tsui Clock Tower",
+    "text_en": "The Clock Tower is located on the southern shore of Tsim Sha Tsui, Kowloon"
+    "text_zh": ""
+  },
+  {
+    "id": "tst_clock_tower_02",
+    "landmark": "Tsim Sha Tsui Clock Tower",
     "text_en": "The Clock Tower is the only remnant of the original site of the former Kowloon Station on the Kowloon-Canton Railway. As part of the station, the clock tower was completed in 1915 as part of the complex and the whole terminus was opened on March 28, 1916"
+    "text_zh": ""
+  },
+  {
+    "id": "tst_clock_tower_04",
+    "landmark": "Tsim Sha Tsui Clock Tower",
     "text_en": "Built with red bricks and granite in the Edwardian Classical Revival style, the Clock Tower is 44 metres high and surmounted by a 7-metre lightning rod. The upper part of the tower is an octagonal domed turret built of red brickwork."
-    "text_en":"The main terminus building was demolished in 1978; only the clock tower was left, and it has continued to stand as a landmark in Hong Kong.The tower has been listed as a declared monument in Hong Kong since 1990. "
-    "text_zh": "鐘樓位於九龍尖沙咀南端，是九廣鐵路舊九龍車站原址僅存的遺跡。作為該車站建築群的一部分，鐘樓於1915年建成，整個終點站則於1916年3月28日啟用。"},
-  
+    "text_zh": ""
+  },
+  {
+    "id": "tst_clock_tower_05",
+    "landmark": "Tsim Sha Tsui Clock Tower",
+    "text_en": "The main terminus building was demolished in 1978; only the clock tower was left, and it has continued to stand as a landmark in Hong Kong.The tower has been listed as a declared monument in Hong Kong since 1990."
+    "text_zh": ""
+  },
+  {
+    "id": "tst_clock_tower_06",
+    "landmark": "Tsim Sha Tsui Clock Tower",
+    "text_en": ""
+    "text_zh": "鐘樓位於九龍尖沙咀南端，是九廣鐵路舊九龍車站原址僅存的遺跡。作為該車站建築群的一部分，鐘樓於1915年建成，整個終點站則於1916年3月28日啟用。"
+  },
 ]
