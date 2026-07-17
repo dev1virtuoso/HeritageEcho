@@ -91,7 +91,24 @@ enum AppLanguage: String, CaseIterable, Identifiable {
             "quiz.score": [.english: "Score", .cantonese: "得分"],
             "quiz.finish": [.english: "Finish", .cantonese: "完成"],
             "quiz.next": [.english: "Next Question", .cantonese: "下一題"],
-            "quiz.hardCode": [.english: "Hard Coded Questions", .cantonese: "預設題庫"]
+            "quiz.hardCode": [.english: "Hard Coded Questions", .cantonese: "預設題庫"],
+            
+            "map.explore_nearby": [.english: "Explore Heritage within 5km", .cantonese: "探索附近 5 公里內嘅古蹟"],
+            "map.getting_location": [.english: "Getting your location...", .cantonese: "獲取緊你嘅位置..."],
+            "map.no_monuments_nearby": [.english: "No heritage found within 5km", .cantonese: "附近 5 公里內搵唔到古蹟"],
+            "map.no_address": [.english: "Address not provided", .cantonese: "未提供地址"],
+            "map.distance": [.english: "Distance: %d meters", .cantonese: "距離：%d 米"],
+            "map.nearby_title": [.english: "Nearby Heritage", .cantonese: "附近嘅古蹟"],
+            "map.close": [.english: "Close", .cantonese: "關閉"],
+            "map.heritage_name": [.english: "Heritage Name", .cantonese: "古蹟名稱"],
+            "map.location": [.english: "Location", .cantonese: "位置"],
+            "map.district": [.english: "District: %@", .cantonese: "地區：%@"],
+            "map.historical_ref": [.english: "Historical Reference", .cantonese: "歷史參考"],
+            "map.dec_year": [.english: "Declaration Year: %d", .cantonese: "宣佈年份：%d"],
+            "map.file_ref": [.english: "File Reference: %@", .cantonese: "檔案參考：%@"],
+            "map.external_links": [.english: "External Links", .cantonese: "外部連結"],
+            "map.amo_page": [.english: "Antiquities and Monuments Office Page", .cantonese: "古物古蹟辦事處網頁"],
+            "map.details_title": [.english: "Heritage Details", .cantonese: "古蹟詳情"]
         ]
         
         return localizedData[key]?[self] ?? key

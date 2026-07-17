@@ -44,7 +44,15 @@ struct HeritageEchoHomeView: View {
                                     .font(.title2)
                                     .bold()
                             }
+                            
                             Spacer()
+
+                            NavigationLink(destination: HeritageMapView(geoJSONFileName: "monuments.geojson")) {
+                                Image(systemName: "map.circle.fill")
+                                    .font(.system(size: 36))
+                                    .foregroundColor(.orange)
+                                    .shadow(color: .orange.opacity(0.3), radius: 4, x: 0, y: 2)
+                            }
                         }
                         .padding(.horizontal)
                         
