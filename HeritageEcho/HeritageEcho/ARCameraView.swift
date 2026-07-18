@@ -97,6 +97,7 @@ final class ARCameraViewModel: NSObject, ObservableObject {
 
     @Published var selectedEraIndex: Int = 0
     @Published var timeBlendRatio: Float = 0.5
+    @Published var modelScale: Float = 1.0
 
     let forceLockTrigger = PassthroughSubject<Void, Never>()
 
@@ -198,45 +199,69 @@ struct ARCameraView: View {
     @State private var scannedLocationName: String = ""
     @State private var pendingParagraphs: [String] = []
     @State private var currentParagraphIndex: Int = 0
+    @State private var baseMagnification: Float = 1.0
 
     var body: some View {
-        ZStack(alignment: .bottom) {
-            ARViewContainer(viewModel: viewModel)
-                .ignoresSafeArea()
+            ZStack(alignment: .bottom) {
+                ARViewContainer(viewModel: viewModel)
+                    .ignoresSafeArea()
+                
+                floatingInfoButton
+                    .padding(.trailing, 20)
+                    .padding(.bottom, 220)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
 
-            floatingInfoButton
-                .padding(.trailing, 20)
-                .padding(.bottom, 220)
-                .frame(maxWidth: .infinity, alignment: .trailing)
-
-            VStack(spacing: 14) {
-                statusCard
-                Spacer()
-                errorBanner
-                developerLockButton
-                if viewModel.isContourLocked { controlPanel }
-            }
-            .padding(.bottom, 24)
-        }
-        .onChange(of: viewModel.isSpeaking) { oldValue, newValue in
-            if !newValue && !pendingParagraphs.isEmpty && currentParagraphIndex < pendingParagraphs.count {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-                    speakNextParagraph()
+                VStack(spacing: 14) {
+                    statusCard
+                    Spacer()
+                    errorBanner
+                    developerLockButton
+                    if viewModel.isContourLocked { controlPanel }
                 }
-            } else if !newValue {
-                pendingParagraphs = []
-                currentParagraphIndex = 0
+                .padding(.bottom, 24)
+
+                if viewModel.isContourLocked {
+                    GeometryReader { geo in
+                        ScalableBoundingBox(modelScale: $viewModel.modelScale)
+                            .position(x: geo.size.width / 2, y: geo.size.height / 2)
+                    }
+                    .ignoresSafeArea()
+                    .zIndex(1)
+                }
             }
-        }
+            .gesture(
+                                    MagnificationGesture()
+                                        .onChanged { value in
+                                            let newScale = max(0.3, min(baseMagnification * Float(value), 20.0))
+                                            viewModel.modelScale = newScale
+                                        }
+                                        .onEnded { _ in
+                                            baseMagnification = viewModel.modelScale
+                                        }
+                                )
         
-        .onAppear {
-            viewModel.checkSupport()
-            scannedLocationName = viewModel.activeLocation.name(for: appLanguage)
-            loadGuideForCurrentLocation()
+            .onChange(of: viewModel.isSpeaking) { oldValue, newValue in
+                if !newValue && !pendingParagraphs.isEmpty && currentParagraphIndex < pendingParagraphs.count {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+                        speakNextParagraph()
+                    }
+                } else if !newValue {
+                    pendingParagraphs = []
+                    currentParagraphIndex = 0
+                }
+            }
+            .onChange(of: viewModel.modelScale) { oldValue, newValue in
+                                    baseMagnification = newValue
+                                }
+            .onAppear {
+                viewModel.checkSupport()
+                scannedLocationName = viewModel.activeLocation.name(for: appLanguage)
+                loadGuideForCurrentLocation()
+                baseMagnification = viewModel.modelScale
+            }
+            .navigationTitle(appLanguage == .cantonese ? "AR 掃描器" : "AR Scanner")
+            .environment(\.colorScheme, .dark)
         }
-        .navigationTitle(appLanguage == .cantonese ? "AR 掃描器" : "AR Scanner")
-        .environment(\.colorScheme, .dark)
-    }
 
     private var floatingInfoButton: some View {
         VStack(alignment: .trailing, spacing: 12) {
@@ -632,20 +657,35 @@ final class ARCoordinator: NSObject, ARSessionDelegate {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] ratio in self?.updateModelBlend(ratio: ratio) }
             .store(in: &cancellables)
+        
+        viewModel.$modelScale
+                .receive(on: DispatchQueue.main)
+                .sink { [weak self] scale in
+                    guard let self = self, let anchor = self.clockTowerAnchor else { return }
+                    
+                    anchor.scale = SIMD3<Float>(scale, scale, scale)
+                }
+                .store(in: &cancellables)
     }
     
     private func preloadAllEraModels() {
-        Task {
-            presentModel  = (try? await Entity.load(named: "now.usdz"))
-                            ?? createFallbackMesh(color: .systemBlue)
-            era1916Model  = (try? await Entity.load(named: "1916-1920.usdz"))
-                            ?? createFallbackMesh(color: .systemRed)
-            era1930Model  = (try? await Entity.load(named: "1930-1940.glb"))
-                            ?? createFallbackMesh(color: .systemGreen)
+            Task {
+                presentModel  = (try? await Entity.load(named: "now.usdz"))
+                                ?? createFallbackMesh(color: .systemBlue)
+                era1916Model  = (try? await Entity.load(named: "1916-1920.usdz"))
+                                ?? createFallbackMesh(color: .systemRed)
+                era1930Model  = (try? await Entity.load(named: "1930-1940.glb"))
+                                ?? createFallbackMesh(color: .systemGreen)
 
-            await MainActor.run { self.updateModelBlend(ratio: self.viewModel.timeBlendRatio) }
+                await MainActor.run {
+                    if let present = self.presentModel { self.centerEntityPivot(present) }
+                    if let era1916 = self.era1916Model { self.centerEntityPivot(era1916) }
+                    if let era1930 = self.era1930Model { self.centerEntityPivot(era1930) }
+                    
+                    self.updateModelBlend(ratio: self.viewModel.timeBlendRatio)
+                }
+            }
         }
-    }
 
     private func createFallbackMesh(color: UIColor) -> ModelEntity {
         let mesh = MeshResource.generateBox(width: 4, height: 25, depth: 4)
@@ -862,10 +902,69 @@ final class ARCoordinator: NSObject, ARSessionDelegate {
             modifyMaterials(for: child, opacity: opacity)
         }
     }
+    
+        private func centerEntityPivot(_ entity: Entity) {
+            let bounds = entity.visualBounds(relativeTo: nil)
+            entity.position = SIMD3<Float>(
+                -bounds.center.x,
+                -bounds.center.y,
+                -bounds.center.z
+            )
+        }
 }
 
 extension Color {
     static let amber = Color(red: 1.0, green: 0.75, blue: 0.0)
+}
+
+struct ScalableBoundingBox: View {
+    @Binding var modelScale: Float
+    
+    @State private var lastScale: Float = 1.0
+        
+    private let baseWidth: CGFloat = 150
+    private let baseHeight: CGFloat = 250
+    
+    var body: some View {
+        ZStack {
+            Rectangle()
+                .stroke(Color.yellow, style: StrokeStyle(lineWidth: 3, dash: [10]))
+                .background(Color.yellow.opacity(0.1))
+            
+            VStack {
+                HStack { cornerHandle; Spacer(); cornerHandle }
+                Spacer()
+                HStack { cornerHandle; Spacer(); cornerHandle }
+            }
+            .padding(-12)
+        }
+        .frame(width: baseWidth * CGFloat(modelScale), height: baseHeight * CGFloat(modelScale))
+        .onChange(of: modelScale) { oldValue, newValue in
+            lastScale = newValue
+        }
+        .onAppear {
+            lastScale = modelScale
+        }
+    }
+    
+        private var cornerHandle: some View {
+            Circle()
+                .fill(Color.white)
+                .frame(width: 28, height: 28)
+                .shadow(color: .black.opacity(0.3), radius: 3, x: 0, y: 2)
+                .gesture(
+                    DragGesture()
+                        .onChanged { value in
+                            let delta = Float(value.translation.width + value.translation.height) / 100.0
+
+                            let newScale = max(0.3, min(lastScale + delta, 200.0))
+                            modelScale = newScale
+                        }
+                        .onEnded { _ in
+                            lastScale = modelScale
+                        }
+                )
+        }
 }
 
 #Preview {
