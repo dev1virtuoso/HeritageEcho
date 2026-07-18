@@ -14,6 +14,8 @@ struct HeritageEchoHomeView: View {
     @AppStorage("unlockedLocationsData") private var unlockedLocationsData: String = "Tutorial: The Echo Artifact"
     @AppStorage("appLanguage") private var appLanguage: AppLanguage = .english
     
+    @StateObject private var locationUnlockManager = LocationUnlockManager(locations: [HeritageConstants.clockTower, HeritageConstants.peakTower])
+    
     @State private var selectedLockedLocation: HeritageLocation?
     private let synthesizer = AVSpeechSynthesizer()
     
@@ -353,6 +355,45 @@ struct HomeMenuCard: View {
         .background(Color(uiColor: .systemBackground))
         .cornerRadius(16)
         .shadow(color: Color.black.opacity(0.05), radius: 8, x: 0, y: 4)
+    }
+}
+
+class LocationUnlockManager: NSObject, ObservableObject, CLLocationManagerDelegate {
+    private var locationManager = CLLocationManager()
+    private let heritageLocations: [HeritageLocation]
+
+    init(locations: [HeritageLocation]) {
+        self.heritageLocations = locations
+        super.init()
+        locationManager.delegate = self
+        locationManager.desiredAccuracy = kCLLocationAccuracyBest
+        locationManager.requestWhenInUseAuthorization()
+        locationManager.startUpdatingLocation()
+    }
+
+    func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+        guard let userLocation = locations.last else { return }
+
+        var currentUnlocked = UserDefaults.standard.string(forKey: "unlockedLocationsData") ?? "Tutorial: The Echo Artifact"
+        var didUnlockNew = false
+
+        for heritage in heritageLocations {
+            let heritageLoc = CLLocation(latitude: heritage.coordinate.latitude, longitude: heritage.coordinate.longitude)
+            let distance = userLocation.distance(from: heritageLoc)
+
+            if distance <= 200.0 {
+                if !currentUnlocked.contains(heritage.nameEN) {
+                    currentUnlocked += ",\(heritage.nameEN)"
+                    didUnlockNew = true
+                }
+            }
+        }
+
+        if didUnlockNew {
+            DispatchQueue.main.async {
+                UserDefaults.standard.set(currentUnlocked, forKey: "unlockedLocationsData")
+            }
+        }
     }
 }
 
