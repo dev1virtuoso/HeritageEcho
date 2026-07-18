@@ -193,7 +193,7 @@ struct ARCameraView: View {
     @StateObject private var viewModel = ARCameraViewModel()
     @AppStorage("appLanguage") private var appLanguage: AppLanguage = .english
     @AppStorage("userPoints")  private var userPoints: Int = 350
-    @AppStorage("isDevModeActive") private var isDevModeActive: Bool = false
+    @AppStorage("showARDevUI") private var showARDevUI: Bool = false
     
     @State private var showInfoMenu: Bool = false
     @State private var guideText: String = ""
@@ -358,7 +358,7 @@ struct ARCameraView: View {
         
         private var statusCard: some View {
             VStack(spacing: 8) {
-                if isDevModeActive {
+                if showARDevUI {
                     Toggle(isOn: $viewModel.isDeveloperMode) {
                         HStack {
                             Image(systemName: "ladybug.fill")
@@ -394,7 +394,7 @@ struct ARCameraView: View {
         
         @ViewBuilder
         private var developerLockButton: some View {
-            if isDevModeActive && viewModel.isDeveloperMode && !viewModel.isContourLocked {
+            if showARDevUI && viewModel.isDeveloperMode && !viewModel.isContourLocked {
                 Button { viewModel.forceLockTrigger.send() } label: {
                     HStack {
                         Image(systemName: "bolt.fill")
@@ -484,7 +484,7 @@ struct ARCameraView: View {
         }
         
         private func loadGuideForCurrentLocation() {
-            print("🔍 [Guide] Searching for: '\(scannedLocationName)'")
+            print("[Guide] Searching for: '\(scannedLocationName)'")
             
             guard let url = Bundle.main.url(forResource: "guide", withExtension: "json") else {
                 print("❌ [Guide] guide.json NOT FOUND")

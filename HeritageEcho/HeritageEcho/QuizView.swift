@@ -402,10 +402,15 @@ struct QuizView: View {
     var coordinate: CLLocationCoordinate2D?
     
     @AppStorage("appLanguage") private var appLanguage: AppLanguage = .english
-    @AppStorage("isDevModeActive") private var isDevModeActive: Bool = false
-    @AppStorage("isHardCodeMode") private var isHardCodeMode: Bool = true
+    @AppStorage("showQuizDevUI") private var showQuizDevUI: Bool = false
+    @AppStorage("isHardCodeMode") private var isGlobalHardCodeMode: Bool = false
+    @AppStorage("isQuizHardCodeMode") private var isQuizHardCodeMode: Bool = true
     
     @State private var hasCopied: Bool = false
+    
+    private var effectiveHardCode: Bool {
+            isGlobalHardCodeMode || isQuizHardCodeMode
+        }
     
     init(userPoints: Binding<Int>, dynamicTopic: String? = nil, coordinate: CLLocationCoordinate2D? = nil) {
         self._userPoints = userPoints
@@ -423,7 +428,7 @@ struct QuizView: View {
                         VStack(spacing: 16) {
                             ProgressView()
                                 .scaleEffect(1.2)
-                            Text(!viewModel.isModelLoaded && !isHardCodeMode ? appLanguage.localizedString(for: "quiz.engineLoading") : appLanguage.localizedString(for: "quiz.loading"))
+                            Text(!viewModel.isModelLoaded && !effectiveHardCode ? appLanguage.localizedString(for: "quiz.engineLoading") : appLanguage.localizedString(for: "quiz.loading"))
                                 .font(.headline)
                                 .foregroundColor(.secondary)
                                 .padding(.top)
@@ -544,7 +549,7 @@ struct QuizView: View {
                         .padding(.top)
                     }
                     
-                    if isDevModeActive && !isHardCodeMode, let rawJSON = viewModel.rawAIResponse {
+                    if showQuizDevUI && !effectiveHardCode, let rawJSON = viewModel.rawAIResponse {
                         developerJSONConsole(rawJSON: rawJSON)
                             .padding(.horizontal)
                             .padding(.bottom, 24)
@@ -555,11 +560,12 @@ struct QuizView: View {
         .navigationTitle(appLanguage.localizedString(for: "quiz.title"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            if isDevModeActive {
+            if showQuizDevUI {
                 ToolbarItem(placement: .navigationBarTrailing) {
-                    Toggle(appLanguage.localizedString(for: "quiz.hardCode"), isOn: $isHardCodeMode)
+                    Toggle(appLanguage.localizedString(for: "quiz.hardCode"), isOn: $isQuizHardCodeMode)
                         .toggleStyle(SwitchToggleStyle(tint: .orange))
-                        .onChange(of: isHardCodeMode) { _, _ in
+                        .disabled(isGlobalHardCodeMode)
+                        .onChange(of: isQuizHardCodeMode) { _, _ in
                             triggerGameGeneration()
                         }
                 }
@@ -583,7 +589,7 @@ struct QuizView: View {
             language: appLanguage
         )
         Task {
-            await viewModel.startDynamicGame(isHardCodeMode: isHardCodeMode)
+            await viewModel.startDynamicGame(isHardCodeMode: effectiveHardCode)
         }
     }
     

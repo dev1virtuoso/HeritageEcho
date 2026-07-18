@@ -6,6 +6,14 @@ struct SettingView: View {
     @AppStorage("userName") private var userName: String = "Carson Wu"
     @AppStorage("appLanguage") private var appLanguage: AppLanguage = .english
     
+    @AppStorage("isHardCodeMode") private var isHardCodeMode: Bool = false
+    @AppStorage("showARDevUI") private var showARDevUI: Bool = false
+    @AppStorage("showChatDevUI") private var showChatDevUI: Bool = false
+    @AppStorage("showQuizDevUI") private var showQuizDevUI: Bool = false
+        
+    @AppStorage("isChatHardCodeMode") private var isChatHardCodeMode: Bool = false
+    @AppStorage("isQuizHardCodeMode") private var isQuizHardCodeMode: Bool = true
+    
     var body: some View {
         Form {
             Section(header: Text(appLanguage == .cantonese ? "用戶檔案" : "User Profile")) {
@@ -22,22 +30,32 @@ struct SettingView: View {
             }
             
             Section(
-                header: Text(appLanguage == .cantonese ? "無障礙輔助" : "Accessibility"),
-                footer: Text(appLanguage == .cantonese ? "專為視障用戶設計。啟用後，系統將會透過語音自動讀出螢幕上的關鍵元素同導航提示。" : "Designed for visually impaired users. When enabled, the interface will automatically read out key screen elements and navigation prompts via voice.")
-            ) {
-                Toggle(appLanguage == .cantonese ? "啟用自動語音導覽" : "Enable Automatic Audio Guide", isOn: $isAudioGuideEnabled)
-                    .accessibilityLabel(appLanguage == .cantonese ? "啟用自動語音導覽開關" : "Enable automatic audio guide toggle")
-            }
-            
-            Section(
-                header: Text(appLanguage == .cantonese ? "開發者選項" : "Developer Options"),
-                footer: Text(appLanguage == .cantonese ? "全局開發者模式。啟用後將解鎖所有位置任務，並開放 AR 掃描器強制鎖定等測試功能。" : "Global developer mode. When enabled, all location missions are unlocked, and testing features like forced lock in the AR scanner become available.")
-            ) {
-                Toggle(appLanguage == .cantonese ? "開發者模式" : "Developer Mode", isOn: $isDevModeActive)
-                    .tint(.orange)
-                    .accessibilityLabel(appLanguage == .cantonese ? "開發者模式開關" : "Developer mode toggle")
-            }
-        }
+                            header: Text(appLanguage == .cantonese ? "開發者選項" : "Developer Options"),
+                            footer: Text(appLanguage == .cantonese ? "全局開發者模式。啟用後將解鎖所有位置任務，並允許您管理各頁面的硬編碼模式與獨立設定。" : "Global developer mode. When enabled, all location missions are unlocked, and you can manage hard-coded modes and individual UI settings for each page.")
+                        ) {
+                            Toggle(appLanguage == .cantonese ? "開發者模式" : "Developer Mode", isOn: $isDevModeActive)
+                                .tint(.orange)
+                                .accessibilityLabel(appLanguage == .cantonese ? "開發者模式開關" : "Developer mode toggle")
+                            
+                            if isDevModeActive {
+                                Toggle(appLanguage == .cantonese ? "全域硬編碼模式 (Bypass LLM)" : "Global Hard Code Mode", isOn: $isHardCodeMode)
+                                    .tint(.red)
+                                    .onChange(of: isHardCodeMode) { _, newValue in
+                                        if newValue {
+                                            isChatHardCodeMode = true
+                                            isQuizHardCodeMode = true
+                                        }
+                                    }
+                                
+                                Toggle(appLanguage == .cantonese ? "在 AR 顯示開發者設定" : "Show Dev UI in AR Camera", isOn: $showARDevUI)
+                                    .tint(.orange)
+                                Toggle(appLanguage == .cantonese ? "在聊天室顯示硬編碼設定" : "Show Dev UI in Chat View", isOn: $showChatDevUI)
+                                    .tint(.orange)
+                                Toggle(appLanguage == .cantonese ? "在測驗顯示硬編碼與除錯" : "Show Dev UI in Quiz View", isOn: $showQuizDevUI)
+                                    .tint(.orange)
+                            }
+                        }
+                    }
         .navigationTitle(appLanguage == .cantonese ? "設定" : "Settings")
         .navigationBarTitleDisplayMode(.inline)
     }

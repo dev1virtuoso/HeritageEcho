@@ -5,8 +5,9 @@ import CoreLocation
 import NaturalLanguage
 
 class DevConfig: ObservableObject {
-    @AppStorage("isDevModeActive") var isDevMode: Bool = false
-    @AppStorage("isHardCodeMode") var isHardCodeMode: Bool = false
+    @AppStorage("showChatDevUI") var showChatDevUI: Bool = false
+    @AppStorage("isHardCodeMode") var isGlobalHardCodeMode: Bool = false
+    @AppStorage("isChatHardCodeMode") var isChatHardCodeMode: Bool = false
 }
 
 struct ChatMessage: Identifiable, Equatable {
@@ -295,13 +296,14 @@ struct ChatView: View {
                 }
                 .padding()
                 
-                if devConfig.isDevMode {
+                if devConfig.showChatDevUI {
                     HStack {
                         Image(systemName: "ladybug.fill")
                             .foregroundColor(.red)
-                        Toggle("Hard Code Mode (Bypass LLM)", isOn: $devConfig.isHardCodeMode)
+                        Toggle("Hard Code Mode (Bypass LLM)", isOn: $devConfig.isChatHardCodeMode)
                             .font(.caption)
                             .tint(.red)
+                        disabled(devConfig.isGlobalHardCodeMode)
                     }
                     .padding(.horizontal)
                     .padding(.bottom, 8)
@@ -344,7 +346,8 @@ struct ChatView: View {
                                 viewModel.inputText = appLanguage == .cantonese ? question.questionZh : question.questionEn
                                 isInputFocused = false
                                 Task {
-                                    await viewModel.sendMessage(isHardCodeMode: devConfig.isHardCodeMode)
+                                    let effectiveHardCode = devConfig.isGlobalHardCodeMode || devConfig.isChatHardCodeMode
+                                    await viewModel.sendMessage(isHardCodeMode: effectiveHardCode)
                                 }
                             }) {
                                 Text(appLanguage == .cantonese ? question.questionZh : question.questionEn)
@@ -377,7 +380,8 @@ struct ChatView: View {
                 Button(action: {
                     isInputFocused = false
                     Task {
-                        await viewModel.sendMessage(isHardCodeMode: devConfig.isHardCodeMode)
+                        let effectiveHardCode = devConfig.isGlobalHardCodeMode || devConfig.isChatHardCodeMode
+                        await viewModel.sendMessage(isHardCodeMode: effectiveHardCode)
                     }
                 }) {
                     Image(systemName: "paperplane.fill")
