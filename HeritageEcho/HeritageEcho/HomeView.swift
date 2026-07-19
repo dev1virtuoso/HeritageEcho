@@ -14,6 +14,8 @@ struct HeritageEchoHomeView: View {
     @AppStorage("unlockedLocationsData") private var unlockedLocationsData: String = "Tutorial: The Echo Artifact"
     @AppStorage("appLanguage") private var appLanguage: AppLanguage = .english
     
+    @AppStorage("hideDevBannerInHome") private var hideDevBannerInHome: Bool = false
+    
     @StateObject private var locationUnlockManager = LocationUnlockManager(locations: [HeritageConstants.clockTower, HeritageConstants.peakTower])
     
     @State private var selectedLockedLocation: HeritageLocation?
@@ -72,7 +74,7 @@ struct HeritageEchoHomeView: View {
                         }
                         .padding(.horizontal)
 
-                        if isDevModeActive {
+                        if isDevModeActive && !hideDevBannerInHome {
                             HStack {
                                 Image(systemName: "hammer.fill")
                                 Text(appLanguage.localizedString(for: "home.devModeActive"))
