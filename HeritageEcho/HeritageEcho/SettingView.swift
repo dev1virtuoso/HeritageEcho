@@ -15,7 +15,6 @@ struct SettingView: View {
     @AppStorage("isQuizHardCodeMode") private var isQuizHardCodeMode: Bool = true
     @AppStorage("hideDevBannerInHome") private var hideDevBannerInHome: Bool = false
     
-    // ✅ 引入地點解鎖進度的 AppStorage
     @AppStorage("unlockedLocationsData") private var unlockedLocationsData: String = "Tutorial: The Echo Artifact"
     
     var body: some View {
@@ -63,14 +62,12 @@ struct SettingView: View {
                 }
             }
             
-            // ✅ 新增的區塊：只有在開發者模式啟動時才會出現
             if isDevModeActive {
                 Section(
                     header: Text(appLanguage == .cantonese ? "地點解鎖測試" : "Location Unlock Testing"),
                     footer: Text(appLanguage == .cantonese ? "請在點擊解鎖後，關閉上方的「開發者模式」，才能在主頁看到真實的解鎖/未解鎖 UI 效果。" : "After unlocking, please disable 'Developer Mode' above to see the actual locked/unlocked UI on the Home screen.")
                 ) {
                     Button(action: {
-                        // 🔧 直接讀取 HeritageConstants 裡的正確名稱，避免字串打錯
                         let clockTowerName = HeritageConstants.clockTower.nameEN
                         if !unlockedLocationsData.contains(clockTowerName) {
                             unlockedLocationsData += ",\(clockTowerName)"
@@ -80,7 +77,6 @@ struct SettingView: View {
                     }
                     
                     Button(action: {
-                        // 🔧 直接讀取 HeritageConstants 裡的正確名稱
                         let peakTowerName = HeritageConstants.peakTower.nameEN
                         if !unlockedLocationsData.contains(peakTowerName) {
                             unlockedLocationsData += ",\(peakTowerName)"

@@ -1,6 +1,15 @@
 {
-  "originHash" : "75d458fad7bedb1919b20b30c2c5fe80f47a4258b6c1d1fe83d32363b71bc411",
+  "originHash" : "ed4205e0c1ac6cf21b7a13cbb0c06e7d2fd2a2c35b49b5511f4d38ce116303a4",
   "pins" : [
+    {
+      "identity" : "coreml-llm",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/john-rocky/CoreML-LLM",
+      "state" : {
+        "revision" : "c69a4e9bb8f9574f7b332babd93bb745c1022c11",
+        "version" : "1.9.0"
+      }
+    },
     {
       "identity" : "eventsource",
       "kind" : "remoteSourceControl",
