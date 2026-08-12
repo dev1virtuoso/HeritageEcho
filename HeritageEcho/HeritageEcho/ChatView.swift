@@ -146,7 +146,16 @@ class ChatViewModel: ObservableObject {
             
             self.allQuestionBank = entries
             
-            self.availableQuestions = entries.filter { $0.landmark == self.normalizedLandmarkKey }
+            // 指定推薦問題第 1, 2, 3 位為 clock_21, clock_22, clock_23
+            let priorityIDs = ["clock_21", "clock_22", "clock_23"]
+            let priorityQuestions = priorityIDs.compactMap { id in
+                entries.first(where: { $0.id == id })
+            }
+            let prioritySet = Set(priorityQuestions.map { $0.id })
+            
+            let remainingQuestions = entries.filter { $0.landmark == self.normalizedLandmarkKey && !prioritySet.contains($0.id) }
+            
+            self.availableQuestions = priorityQuestions + remainingQuestions
             
             let enEmbedding = NLEmbedding.sentenceEmbedding(for: .english)
             let zhEmbedding = NLEmbedding.sentenceEmbedding(for: .simplifiedChinese) ?? NLEmbedding.sentenceEmbedding(for: .english)
@@ -217,7 +226,7 @@ class ChatViewModel: ObservableObject {
         if isHardCodeMode {
             let finalResponse = findHardCodeAnswer(for: textToSend)
             
-            let randomDelaySeconds = Int.random(in: 20...35)
+            let randomDelaySeconds = Int.random(in: 10...15)
             try? await Task.sleep(nanoseconds: UInt64(randomDelaySeconds) * 1_000_000_000)
             
             await MainActor.run {

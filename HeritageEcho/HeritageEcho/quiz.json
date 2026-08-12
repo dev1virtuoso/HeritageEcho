@@ -518,5 +518,120 @@
     "correctIndex": 0,
     "explanation_zh": "2010年，在停用數十年後，青銅鐘在鐵路通車百周年重回鐘樓展示。這一舉動成功喚醒了數代香港市民對於雙向奔赴、家國往來與昔日老火車站歲月的集體歷史記憶。",
     "explanation_en": "The symbolic return of the bronze bell to the Clock Tower in 2010 revived collective memories of cross-border travel and family reunions, highlighting generations of deep family ties with the homeland."
+  },
+  {
+    "id": 41,
+    "landmark": "Clock Tower",
+    "category_zh": "建築與歷史",
+    "category_en": "Architecture & History",
+    "question_zh": "尖沙咀鐘樓採用了「愛德華時代古典復興風格」（Edwardian Classical Revival），這種紅磚與花崗岩交錯的建築特色與近代中國哪類城市的建築潮流相呼應？",
+    "question_en": "The Tsim Sha Tsui Clock Tower was built in the Edwardian Classical Revival style. Its combination of red bricks and granite echoes the architectural trends of which type of cities in modern Chinese history?",
+    "options_zh": [
+      "沿海及沿江通商口岸城市（如上海、廣州、天津等）",
+      "西北內陸傳統農耕城鎮",
+      "明清時期西南邊陲的土司城寨",
+      "明代江南水鄉古鎮"
+    ],
+    "options_en": [
+      "Coastal and riverine treaty port cities (such as Shanghai, Guangzhou, and Tianjin)",
+      "Traditional agricultural towns in the Northwest inland",
+      "Chieftain fortresses on the Southwestern border during the Ming and Qing dynasties",
+      "Jiangnan water towns during the Ming dynasty"
+    ],
+    "correctIndex": 0,
+    "explanation_zh": "尖沙咀鐘樓於1915年落成，其紅磚白石的古典復興風格，與20世紀初上海外灘、廣州沙面及天津租界等通商口岸城市的近代中西合璧建築潮流遙相呼應，反映了近代中國門戶城市的建築文化脈絡。",
+    "explanation_en": "Built in 1915, the Clock Tower's red-brick and granite Classical Revival style resonates with the modern architectural trends of coastal treaty ports like Shanghai's Bund, Guangzhou's Shamian, and Tianjin, reflecting the shared architectural context of China's gateway cities in the early 20th century."
+  },
+  {
+    "id": 42,
+    "landmark": "Clock Tower",
+    "category_zh": "歷史與交通",
+    "category_en": "History & Transportation",
+    "question_zh": "尖沙咀鐘樓原為九廣鐵路（KCR）英段總站的一部分。在20世紀中葉，這座總站作為南下與北上樞紐，在華人社會中扮演了甚麼關鍵角色？",
+    "question_en": "The Clock Tower was originally part of the Kowloon-Canton Railway (KCR) terminus. In the mid-20th century, what key role did this terminus play in Chinese society as a transport hub?",
+    "options_zh": [
+      "成為連接香港與內地親友往來、物資運輸及文化交流的陸路核心樞紐",
+      "僅作為香港內部離島之間的主要渡輪碼頭",
+      "作為專供歐洲貴族度假的封閉式私人會所",
+      "作為香港與海外國家進行航空郵件轉運的基地"
+    ],
+    "options_en": [
+      "Serving as the core overland hub connecting Hong Kong with mainland family visits, freight transport, and cultural exchange",
+      "Serving strictly as a ferry pier for inter-island transit within Hong Kong",
+      "Functioning as a closed private club exclusively for European aristocrats",
+      "Functioning as an airmail transit base between Hong Kong and overseas countries"
+    ],
+    "correctIndex": 0,
+    "explanation_zh": "九廣鐵路總站是連結香港與內地（廣州及全國鐵路網）的交通大動脈，承載了幾代華人返鄉探親、跨境經貿與文化往來的深刻記憶與家國情懷。",
+    "explanation_en": "The KCR terminus served as a major transport artery linking Hong Kong to Guangzhou and the national railway network, carrying deep memories of family reunions, cross-border trade, and cultural exchanges across generations of Chinese people."
+  },
+  {
+    "id": 43,
+    "landmark": "Clock Tower",
+    "category_zh": "文化遺產保育",
+    "category_en": "Cultural Heritage Conservation",
+    "question_zh": "1970年代舊火車站大樓拆卸時，尖沙咀鐘樓在社會各界呼籲下獲原址保留，並於1990年被列為法定古蹟。這體現了香港在文化保育上的甚麼核心價值？",
+    "question_en": "When the old railway station building was demolished in the 1970s, the Clock Tower was preserved in situ following public appeals and declared a monument in 1990. What core value of heritage conservation does this reflect?",
+    "options_zh": [
+      "對城市歷史記憶的珍視，以及傳承集體情感與文化根基的決心",
+      "為興建高密度商業大廈而放棄一切歷史痕跡",
+      "純粹為了將鐘樓改造成現代化商業購物中心",
+      "證明舊式建築無法融入現代城市規劃"
+    ],
+    "options_en": [
+      "Cherishing urban historical memory and a commitment to preserving collective emotion and cultural roots",
+      "Abandoning all historical traces to build high-density commercial skyscrapers",
+      "Solely transforming the tower into a modern commercial shopping mall",
+      "Proving that historical buildings cannot be integrated into modern urban planning"
+    ],
+    "correctIndex": 0,
+    "explanation_zh": "鐘樓的原址保留與法定古蹟認定，展示了香港市民對城市歷史與集體記憶的珍視，使鐘樓成為連接過去與未來、凝聚社會對城市與國家歷史認同的重要地標。",
+    "explanation_en": "The in-situ preservation and declared monument status of the Clock Tower demonstrate the high value placed on urban history and collective memory, making it an essential landmark uniting local and national historical identity."
+  },
+  {
+    "id": 44,
+    "landmark": "Clock Tower",
+    "category_zh": "文化傳承",
+    "category_en": "Cultural Inheritance",
+    "question_zh": "2021年12月，尖沙咀鐘樓在首度鳴鐘100周年之際再度響起消失了71年的鐘聲（百年章鐘聲）。這一歷史時刻對公眾文化傳承有何重大意義？",
+    "question_en": "In December 2021, on the 100th anniversary of its first chiming, the Clock Tower rang out its bell after 71 years of silence. What is the significance of this historical moment for public cultural inheritance?",
+    "options_zh": [
+      "以歷史之音喚醒城市記憶，深化對本地及國家發展歷程的認同與情感連結",
+      "宣告鐘樓將全面停止開放，改為私人辦公場所",
+      "僅為慶祝一間新購物商場在尖沙咀落成",
+      "象徵傳統聲學技術在現代城市的全面淘汰"
+    ],
+    "options_en": [
+      "Awakening urban memory through historical sounds, deepening identity and emotional ties with local and national history",
+      "Announcing the permanent closure of the tower to be converted into private offices",
+      "Celebrating solely the opening of a new shopping mall in Tsim Sha Tsui",
+      "Symbolizing the complete obsolescence of traditional acoustics in modern cities"
+    ],
+    "correctIndex": 0,
+    "explanation_zh": "2021年「百年章鐘聲」活動讓消失71年的鐘聲重現，象徵著歷史記憶的復甦與傳承，讓市民重新體會鐘樓所見證的香港與國家一個世紀以來的變遷與發展。",
+    "explanation_en": "The 'Centenary Bell Chime' event in 2021 brought back the sound silenced for 71 years, symbolizing the revival and passing down of historical memory, allowing citizens to reconnect with a century of local and national progress."
+  },
+  {
+    "id": 45,
+    "landmark": "Clock Tower",
+    "category_zh": "公民與社會教育",
+    "category_en": "Civic & Social Education",
+    "question_zh": "在公民與社會發展科（公社科）的學習中，參觀尖沙咀鐘樓並了解其歷史，如何有助於提升學生的公民素養與國家觀念？",
+    "question_en": "In the study of Citizenship and Social Development, how does visiting the Tsim Sha Tsui Clock Tower and learning its history help enhance students' civic literacy and national identity?",
+    "options_zh": [
+      "透過認識香港作為國家重要門戶的近代歷史，培養愛護文化遺產及認同國家歷史發展的意識",
+      "教導學生如何將古蹟買賣以獲取商業利潤",
+      "讓學生了解如何快速拆卸舊建築以興建道路",
+      "僅作為一堂純粹的戶外體育鍛鍊課程"
+    ],
+    "options_en": [
+      "By understanding HK's modern history as a vital gateway for the nation, fostering awareness of heritage protection and national historical development",
+      "Teaching students how to trade historical monuments for commercial profit",
+      "Showing students how to quickly demolish old buildings for road construction",
+      "Serving merely as a pure outdoor physical exercise lesson"
+    ],
+    "correctIndex": 0,
+    "explanation_zh": "結合鐘樓進行實地考察與學習，能讓學生親身體驗香港與國家近代史的交匯，明白文化遺產保護對傳承國家歷史與民族情感的重要性，深化公民責任感。",
+    "explanation_en": "Combining field study at the Clock Tower with education allows students to experience the intersection of Hong Kong and national history firsthand, understanding the importance of heritage preservation in conveying national history and civic responsibility."
   }
 ]

@@ -259,15 +259,19 @@ class QuizViewModel: ObservableObject {
             
             let searchLocation = normalizedLandmarkKey
             
-            var filtered = allQuestions.filter { $0.landmark == searchLocation }
+            var filtered: [QuizQuestion]
             
-            if filtered.isEmpty {
-                filtered = allQuestions
+            // 當目標景點為 Clock Tower 時，僅讀取 ID 41 至 45 的問題
+            if searchLocation == "Clock Tower" {
+                filtered = allQuestions.filter { $0.id >= 41 && $0.id <= 45 }
+            } else {
+                filtered = allQuestions.filter { $0.landmark == searchLocation }
+                if filtered.isEmpty {
+                    filtered = allQuestions
+                }
+                filtered.shuffle()
+                filtered = Array(filtered.prefix(5))
             }
-            
-            filtered.shuffle()
-            
-            filtered = Array(filtered.prefix(5))
             
             for i in 0..<filtered.count {
                 filtered[i].shuffleOptions()
@@ -409,8 +413,8 @@ struct QuizView: View {
     @State private var hasCopied: Bool = false
     
     private var effectiveHardCode: Bool {
-            isGlobalHardCodeMode || isQuizHardCodeMode
-        }
+        isGlobalHardCodeMode || isQuizHardCodeMode
+    }
     
     init(userPoints: Binding<Int>, dynamicTopic: String? = nil, coordinate: CLLocationCoordinate2D? = nil) {
         self._userPoints = userPoints

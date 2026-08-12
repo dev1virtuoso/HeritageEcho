@@ -318,5 +318,29 @@
     "question_zh": "連接鐘樓的鐵路主要運輸什麼？",
     "answer_en": "Apart from passengers, it transported essential goods, mail, and cultural exchanges between Hong Kong and the Chinese mainland for decades.",
     "answer_zh": "除了乘客之外，幾十年來它還負責在香港和中國內地之間運輸重要物資、郵件和文化交流。"
+  },
+  {
+    "id": "clock_21",
+    "landmark": "Clock Tower",
+    "question_en": "How does the architectural style of the Tsim Sha Tsui Clock Tower reflect cross-border cultural exchange with mainland coastal cities?",
+    "question_zh": "尖沙咀鐘樓的建築風格如何體現與內地沿海城市的跨境文化交流？",
+    "answer_en": "Built in the Edwardian Classical Revival style using red brick and granite, the Clock Tower shares stylistic resonances with early 20th-century coastal architecture in mainland cities like Shanghai and Guangzhou, reflecting shared modern architectural influences across the region.",
+    "answer_zh": "鐘樓採用紅磚與花崗岩興建，展現愛德華時代古典復興風格，與20世紀初上海外灘及廣州近代的沿海中西合璧建築風格遙相呼應，展現了近代區域建築文化的同源與交流。"
+  },
+  {
+    "id": "clock_22",
+    "landmark": "Clock Tower",
+    "question_en": "In terms of national history, what significance does the Clock Tower hold as part of the former Kowloon-Canton Railway terminus?",
+    "question_zh": "從國家歷史脈絡來看，作為舊九廣鐵路總站一部分的尖沙咀鐘樓有何重要意義？",
+    "answer_en": "As the terminus of the Kowloon-Canton Railway, the Clock Tower witnessed key historical developments and migration flows in modern Chinese history, serving as a crucial land gateway connecting Hong Kong with the national transport network and mainland society.",
+    "answer_zh": "作為九廣鐵路的終點站標誌，鐘樓見證了中國近代史上的重要歷史發展與人口流動，是連接香港與國家鐵路網絡及內地社會脈絡的重要陸路門戶。"
+  },
+  {
+    "id": "clock_23",
+    "landmark": "Clock Tower",
+    "question_en": "How can the history and preservation of the Clock Tower support citizenship education and cultural heritage appreciation?",
+    "question_zh": "尖沙咀鐘樓的歷史與保育如何發揮公民教育及文化傳承的作用？",
+    "answer_en": "Declared a monument in 1990, the Clock Tower provides an accessible real-world historical context that supports school curricula like Citizenship and Social Development, helping students appreciate heritage conservation and deepen their understanding of local and national identity.",
+    "answer_zh": "鐘樓於1990年被列為法定古蹟，其保育歷史能配合公民與社會發展科等課程，讓學生透過實地考察及歷史探索，加深對本地文化遺產與國家發展關係的認識，培育公民參與感。"
   }
 ]
