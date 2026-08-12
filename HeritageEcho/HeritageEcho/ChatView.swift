@@ -61,6 +61,8 @@ class ChatViewModel: ObservableObject {
     private var llmInference: LlmInference?
     private var isGenerating = false
     
+    private var generationTask: Task<Void, Never>?
+    
     private var scannedLocationName: String
     private var scannedCoordinate: CLLocationCoordinate2D?
     private var currentLanguage: AppLanguage
@@ -90,6 +92,10 @@ class ChatViewModel: ObservableObject {
         Task {
             await loadLocalModel()
         }
+    }
+    
+    deinit {
+        generationTask?.cancel()
     }
     
     private func setupSystemAndWelcomeMessages() {
@@ -146,7 +152,6 @@ class ChatViewModel: ObservableObject {
             
             self.allQuestionBank = entries
             
-            // 指定推薦問題第 1, 2, 3 位為 clock_21, clock_22, clock_23
             let priorityIDs = ["clock_21", "clock_22", "clock_23"]
             let priorityQuestions = priorityIDs.compactMap { id in
                 entries.first(where: { $0.id == id })
@@ -226,14 +231,11 @@ class ChatViewModel: ObservableObject {
         if isHardCodeMode {
             let finalResponse = findHardCodeAnswer(for: textToSend)
             
-            let randomDelaySeconds = Int.random(in: 10...15)
-            try? await Task.sleep(nanoseconds: UInt64(randomDelaySeconds) * 1_000_000_000)
+            try? await Task.sleep(nanoseconds: 1_000_000_000)
             
-            await MainActor.run {
-                self.messages.append(ChatMessage(role: .assistant, content: finalResponse))
-                self.isTyping = false
-                self.isGenerating = false
-            }
+            self.messages.append(ChatMessage(role: .assistant, content: finalResponse))
+            self.isTyping = false
+            self.isGenerating = false
             return
         }
         
@@ -246,21 +248,24 @@ class ChatViewModel: ObservableObject {
         
         let prompt = "User: \(textToSend)\nRespond as a tour guide:"
         
-        Task.detached(priority: .userInitiated) {
-            do {
-                let response = try engine.generateResponse(inputText: prompt)
-                await MainActor.run {
-                    self.messages.append(ChatMessage(role: .assistant, content: response))
-                    self.isTyping = false
-                    self.isGenerating = false
-                }
-            } catch {
-                await MainActor.run {
-                    self.messages.append(ChatMessage(role: .assistant, content: "Error generating response."))
-                    self.isTyping = false
-                    self.isGenerating = false
-                }
+        generationTask?.cancel()
+        
+        generationTask = Task { [weak self] in
+            let responseResult = await Task.detached(priority: .userInitiated) { [engine] () -> String? in
+                guard !Task.isCancelled else { return nil }
+                return try? engine.generateResponse(inputText: prompt)
+            }.value
+            
+            guard let self = self, !Task.isCancelled else { return }
+            
+            if let response = responseResult, !response.isEmpty {
+                self.messages.append(ChatMessage(role: .assistant, content: response))
+            } else {
+                self.messages.append(ChatMessage(role: .assistant, content: "Error generating response."))
             }
+            
+            self.isTyping = false
+            self.isGenerating = false
         }
     }
     
@@ -312,7 +317,7 @@ struct ChatView: View {
                         Toggle("Hard Code Mode (Bypass LLM)", isOn: $devConfig.isChatHardCodeMode)
                             .font(.caption)
                             .tint(.red)
-                        disabled(devConfig.isGlobalHardCodeMode)
+                            .disabled(devConfig.isGlobalHardCodeMode)
                     }
                     .padding(.horizontal)
                     .padding(.bottom, 8)
