@@ -76,7 +76,7 @@ struct HeritageEchoHomeView: View {
                         
                         VStack(alignment: .leading, spacing: 8) {
                             Text(appLanguage.localizedString(for: "home.intro"))
-                                .font(.subheadline)
+                                .font(.title2)
                                 .foregroundColor(.secondary)
                                 .lineSpacing(4)
                                 .multilineTextAlignment(.leading)
@@ -109,7 +109,7 @@ struct HeritageEchoHomeView: View {
                                         Text(appLanguage.localizedString(for: "home.arTitle")).font(.title3).bold()
                                     }
                                     Text(appLanguage.localizedString(for: "home.arDesc"))
-                                        .font(.subheadline).multilineTextAlignment(.leading).opacity(0.9)
+                                        .font(.headline).multilineTextAlignment(.leading).opacity(0.9)
                                 }
                                 .foregroundColor(.white).padding(20)
                             }
@@ -208,7 +208,7 @@ struct LocalizedLocationCard: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text(name).font(.headline).foregroundColor(isUnlocked ? .primary : .secondary)
                 Text(appLanguage.localizedString(for: isUnlocked ? "home.unlockedCard" : "home.lockedCard"))
-                    .font(.caption).bold().foregroundColor(isUnlocked ? .green : .orange)
+                    .font(.subheadline).bold().foregroundColor(isUnlocked ? .green : .orange)
             }
             Spacer()
             Image(systemName: isUnlocked ? "chevron.right" : "lock.fill")
