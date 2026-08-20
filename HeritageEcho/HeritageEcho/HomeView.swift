@@ -73,6 +73,19 @@ struct HeritageEchoHomeView: View {
                                 .tint(.orange)
                         }
                         .padding(.horizontal)
+                        
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text(appLanguage.localizedString(for: "home.intro"))
+                                .font(.subheadline)
+                                .foregroundColor(.secondary)
+                                .lineSpacing(4)
+                                .multilineTextAlignment(.leading)
+                        }
+                        .padding(16)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Color(uiColor: .secondarySystemGroupedBackground))
+                        .cornerRadius(16)
+                        .padding(.horizontal)
 
                         if isDevModeActive && !hideDevBannerInHome {
                             HStack {
